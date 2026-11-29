@@ -465,8 +465,15 @@ mod tests {
     /// carry the WouldBlock/TimedOut kinds the read site classifies.
     #[test]
     fn socket_timeout_spellings_carry_the_timeout_kinds() {
-        let eagain = std::io::Error::from_raw_os_error(35);
-        let etimedout = std::io::Error::from_raw_os_error(60);
+        // Errno VALUES are per-OS: the i068 diagnosis was macOS (EAGAIN 35 /
+        // ETIMEDOUT 60); Windows maps WSAEWOULDBLOCK 10035 / WSAETIMEDOUT 10060
+        // to the same two kinds. Fixed values keep the test honest on both.
+        #[cfg(windows)]
+        let (eagain_raw, etimedout_raw) = (10035, 10060);
+        #[cfg(not(windows))]
+        let (eagain_raw, etimedout_raw) = (35, 60);
+        let eagain = std::io::Error::from_raw_os_error(eagain_raw);
+        let etimedout = std::io::Error::from_raw_os_error(etimedout_raw);
         assert!(matches!(eagain.kind(), std::io::ErrorKind::WouldBlock));
         assert!(matches!(etimedout.kind(), std::io::ErrorKind::TimedOut));
     }

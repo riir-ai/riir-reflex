@@ -134,6 +134,12 @@ surface is live).
 5. **typed_decisions is order-fragile in BOTH our lanes** (modelless 4.70 pt via the legacy
    k==N binding — follow-up issue filed; laya/typed 4.12 pt) — the decision suite where
    option order matters most is the one our board's hardest suite lives on.
+6. **Round-3 augmentation postscript (2026-11-29, the i699 lane):** reading 4's lever was
+   tested — the round-3 checkpoint trained with K=3 option-shuffle augmentation re-read on this
+   instrument reads median swing 4.595 pt (r2: 4.83) — the augmentation axis is INERT on the
+   swing; the lane closed measured-negative (riir-train Bench 746; dual-verified receipt in its
+   Status line; no-harm PASS 0.7533 > the r2 median 0.7467). A swing cure needs a different lever
+   class, not more K.
 
 ## Reproduce
 

@@ -70,3 +70,16 @@ must also pass — either stage fails → the artifact stays record-only at 0.78
 
 - `laya_typed_round2_cuda/perm_probe.json` + `PERM_PROBE.md` (the instrument output)
 - Computed verdict: `../riir-train/.raw/stage1_verdict.txt` (the per-ordering acc calc)
+## Round-3 follow-up (the i699 lane, 2026-11-29)
+
+The round-3 checkpoint (the r2 recipe + the i699 option-shuffle K=3 arm, riir-train Issue 699 T2-s)
+re-read through this same instrument on this box (record of record: riir-train Bench 746,
+`.benchmarks/746_i699_t2s_option_shuffle_round_neg.md` — dual-verified: the executor's gates table
+re-run row-for-row by zed-6007686b@4090's staged evaluator): per-ordering accs
+0.7617 / 0.7500 / 0.7533 / 0.7467 / 0.7633 (pooled median 0.7533, vs this doc's round-2 0.7467),
+**median top-pick swing 4.595 pt / max 26.46 / flips 60/600 = 0.100 — the swing gate FAILED**
+(≤ 2 pt bar). vs the round-2 row above (swing 4.83 / max 25.21 / flips 0.112): the K=3
+presentation-variance augmentation axis is INERT on the swing — the lane closed measured-negative,
+no x3 fallback (verdict condition 2). Determinism: lane digest equal across the ×2 probe
+(63a5a6ff…), per-ordering accs byte-equal. G5: cuda posture 2/2 (102.24 s).
+

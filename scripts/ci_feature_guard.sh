@@ -20,28 +20,148 @@
 # Steps 6-7 run in full mode only; in quick mode the [n/11] numbering IS
 # the partial signal (cargo steps stop at [5/11]; the four cheap layers
 # 8-11 still run).
+#
+# ── layer selection + per-layer timing (issue 137 — the plan-663 fleet
+# port of seal-remake's sprint!023_guard_serial shape) ────────────────────
+# `--layers <ids>` (comma list) narrows the run to those ids; with no
+# selection every layer runs (the whole-gate serial run — the pre-137
+# posture, byte-identical). scripts/guard_parallel.sh drives lanes of
+# selected ids concurrently and reads back this file's VALID_LAYERS line,
+# the `if want_layer` wrappers, the ⏱ lines, SELECTED PASS COMPLETE and
+# GUARD REDS. The fail-fast law is UNCHANGED: a red aborts the run; the
+# EXIT trap names the layer that aborted. Wall-clock census: layer 6
+# asserts latency (the G2 p99 bar) — it rides the parallel driver's
+# EXCLUSIVE lane, never a parallel lane.
+# The positional full/quick mode argument is unchanged (backward compat).
 set -euo pipefail
 
-LAYER="${1:-full}"
+VALID_LAYERS="1 2 3 4 5 6 7 8 9 10 11"
+SELECTED_LAYERS=""
+CUR_LAYER=""
+GUARD_COMPLETED=0
+GUARD_REFUSED=0
+LAYER="full"
+refuse_usage() {
+    GUARD_REFUSED=1
+    echo "$1" >&2
+    exit 2
+}
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --layers)
+            [ $# -ge 2 ] || refuse_usage "✗ --layers needs an id list (valid: $VALID_LAYERS)"
+            SELECTED_LAYERS="$2"
+            shift ;;
+        --layers=*) SELECTED_LAYERS="${1#--layers=}" ;;
+        full|quick) LAYER="$1" ;;
+        *) refuse_usage "✗ unknown argument: $1 (supported: [full|quick] [--layers <ids>])" ;;
+    esac
+    shift
+done
+selected() {
+    # pure predicate (if-condition context: set -e safe)
+    if [ -z "$SELECTED_LAYERS" ]; then return 0; fi
+    local id
+    for id in $(printf '%s' "$SELECTED_LAYERS" | tr ',' ' '); do
+        [ "$id" = "$1" ] && return 0
+    done
+    return 1
+}
+want_layer() {
+    # the block gate: also marks $1 as the RUNNING layer, so the EXIT trap
+    # can name it when the run aborts inside it
+    selected "$1" || return 1
+    CUR_LAYER="$1"
+    return 0
+}
+validate_selection() {
+    [ -z "$SELECTED_LAYERS" ] && return 0
+    local id
+    for id in $(printf '%s' "$SELECTED_LAYERS" | tr ',' ' '); do
+        case " $VALID_LAYERS " in
+            *" $id "*) ;;
+            *) refuse_usage "✗ --layers: unknown layer id '$id' (valid: $VALID_LAYERS)" ;;
+        esac
+    done
+}
+validate_selection
+LAYER_T0=0
+guard_exit_trap() {
+    gt_st=$?
+    if [ "$GUARD_REFUSED" = "1" ]; then
+        exit "$gt_st"
+    fi
+    if [ "$GUARD_COMPLETED" != "1" ]; then
+        # completion sentinel + reds line (the trap-launder law + the driver's
+        # per-lane red readback): an abort never reads as a pass, and the red
+        # layer is named even without keep-going.
+        if [ "$gt_st" = "0" ]; then
+            echo "✗ guard aborted while reporting success — forcing exit 1 (completion-sentinel law)" >&2
+            gt_st=1
+        fi
+        echo "GUARD REDS: ${CUR_LAYER:-<before the first layer>} (ABORTED — fail-fast: layers after it in block order did not run)"
+    fi
+    exit "$gt_st"
+}
+trap guard_exit_trap EXIT
+
 SKIPPED=""
 
+echo
+if want_layer "1"; then
+LAYER_T0=$SECONDS
 echo "== [1/11] clippy default (all targets, -D warnings)"
 cargo clippy --all-targets -- -D warnings
 
+echo "⏱ layer 1: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 1"
+fi
+
+if want_layer "2"; then
+LAYER_T0=$SECONDS
 echo "== [2/11] clippy --all-features"
 cargo clippy --all-targets --all-features -- -D warnings
 
+echo "⏱ layer 2: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 2"
+fi
+
+if want_layer "3"; then
+LAYER_T0=$SECONDS
 echo "== [3/11] clippy --no-default-features (flag-OFF posture)"
 cargo clippy --all-targets --no-default-features -- -D warnings
 
+echo "⏱ layer 3: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 3"
+fi
+
+if want_layer "4"; then
+LAYER_T0=$SECONDS
 echo "== [4/11] cargo test (default features)"
 cargo test
 
+echo "⏱ layer 4: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 4"
+fi
+
+if want_layer "5"; then
+LAYER_T0=$SECONDS
 echo "== [5/11] clippy at each lane's own feature set (laya-riir, laya-riir-metal, clef-ane)"
 cargo clippy --all-targets --features laya-riir -- -D warnings
 cargo clippy --all-targets --features laya-riir-metal -- -D warnings
 cargo clippy --all-targets --features clef-ane -- -D warnings
 
+echo "⏱ layer 5: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 5"
+fi
+
+if want_layer "6"; then
+LAYER_T0=$SECONDS
 if [ "$LAYER" = "full" ]; then
   echo "== [6/11] decision_set_goat bench (G2 latency + G4 alloc, release)"
   cargo bench --bench decision_set_goat
@@ -49,11 +169,18 @@ else
   SKIPPED="decision_set_goat bench"
 fi
 
+echo "⏱ layer 6: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 6"
+fi
+
 # The G5 parity gate: minutes-long, GEMM-bound, and conditional on a
 # weights root. The skip names the env that arms it, and the FINAL LINE
 # of this script reports it — a reader who reads only the last line must
 # never read an unqualified green over an unrun gate (the full_gate
 # PARTIAL lesson).
+if want_layer "7"; then
+LAYER_T0=$SECONDS
 if [ "$LAYER" = "full" ]; then
   if [ -n "${LAYA_WEIGHTS_DIR:-}" ] || [ -n "${LAYA_HOME:-}" ] || [ -d "${HOME}/.cache/huggingface/hub/models--convaiinnovations--laya" ] || [ -d "${HOME}/.cache/riir-reflex/laya" ]; then
     echo "== [7/11] G5 laya parity (the riir lane — candle removed, .issues/006) + the laya-gated lib suite (release)"
@@ -71,6 +198,11 @@ if [ "$LAYER" = "full" ]; then
   fi
 fi
 
+echo "⏱ layer 7: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 7"
+fi
+
 # ── The three cheap layers run in BOTH modes (a loopback self-test, a
 # directory walk and a file compare cost nothing against the cargo lanes
 # above). Layer 8 fails the guard if the resume predicate regresses;
@@ -79,12 +211,28 @@ fi
 # skip and a deferral, never a green (the required_features_touched.sh
 # precedent).
 
+if want_layer "8"; then
+LAYER_T0=$SECONDS
 echo "== [8/11] fetch_datasets resume self-test (Issue 096 — hermetic loopback)"
 sh scripts/fetch_datasets.sh --self-test
 
+echo "⏱ layer 8: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 8"
+fi
+
+if want_layer "9"; then
+LAYER_T0=$SECONDS
 echo "== [9/11] .docs numbered-book shape (scripts/docs_shape_gate.py)"
 python3 scripts/docs_shape_gate.py
 
+echo "⏱ layer 9: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 9"
+fi
+
+if want_layer "10"; then
+LAYER_T0=$SECONDS
 echo "== [10/11] site-mirror parity (.docs/ ↔ ../reflex-site, sync_mirror.py --check)"
 if [ ! -f "../reflex-site/scripts/sync_mirror.py" ]; then
   echo "⚠ SKIPPED — ../reflex-site not checked out (or sync_mirror.py not landed there yet), so this layer verified NOTHING."
@@ -107,11 +255,27 @@ else
   fi
 fi
 
+echo "⏱ layer 10: $(( SECONDS - LAYER_T0 ))s"
+else
+echo "·· skip layer 10"
+fi
+
+if want_layer "11"; then
+LAYER_T0=$SECONDS
 echo "== [11/11] fmt gate (Issue 099 — scripts/fmt_gate.py; drain list scripts/fmt_pending_expected.txt)"
 python3 scripts/fmt_gate.py
 
-if [ -n "$SKIPPED" ]; then
-  echo "== guard PASSED (PARTIAL — skipped: $SKIPPED)"
+echo "⏱ layer 11: $(( SECONDS - LAYER_T0 ))s"
 else
-  echo "== guard PASSED (full)"
+echo "·· skip layer 11"
+fi
+
+echo
+GUARD_COMPLETED=1
+if [ -n "$SELECTED_LAYERS" ]; then
+    echo "SELECTED PASS COMPLETE (layers: $SELECTED_LAYERS${SKIPPED:+; skipped: $SKIPPED})"
+elif [ -n "$SKIPPED" ]; then
+    echo "== guard PASSED (PARTIAL — skipped: $SKIPPED)"
+else
+    echo "== guard PASSED (full)"
 fi

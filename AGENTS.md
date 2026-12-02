@@ -269,7 +269,35 @@ cargo run --release --bin harness -- --corpus-ab --help
 cargo run --release --features lepski_depth --bin harness -- --lepski-depth --out .benchmarks/203_lepski_depth_g3
 ```
 
-- Default features = `["modelless"]`; `--no-default-features` is the tested flag-OFF posture.
+# Default features = `["modelless"]`; `--no-default-features` is the tested flag-OFF posture.
+
+### The parallel guard driver — full-gate verdicts (issue 137, the plan-663 fleet port)
+
+`scripts/guard_parallel.sh` drives the guard in 5 lanes: concurrent
+`CARGO_TARGET_DIR=<own dir> ci_feature_guard.sh --layers <group>` runs (the
+seal-remake twin measured 3429 s parallel vs ~3 h serial on this shape).
+The guard grew `--layers <ids>` for this; a narrowed run ends with
+`SELECTED PASS COMPLETE` — never a whole-gate verdict. Routing (the one
+rule agents read before picking a driver):
+
+| Situation | Driver | Why |
+|---|---|---|
+| Full-gate verdict (landing, merge, whole-repo claim) | **guard_parallel** (quiet box) | the default — 5 balanced lanes + the exclusive lane after |
+| Narrow iteration (`--layers`, a few layers) | the serial guard directly | faster there — lane-tree machinery is pure overhead for 1–3 layers |
+| Timing-sensitive rows (layer 6, the G2 latency bench) | alone, always | the EXCLUSIVE lane runs it serially AFTER the parallel phase — a p99 bar under parallel load false-fails |
+| Busy/contended box, battery posture | serial | 5 concurrent cargo lanes + lane trees is neither fast nor honest there |
+| Other repos | serial only, or their own driver | this driver exists HERE only (the plan-663 fleet port; siblings carry their own) |
+
+One GROUPING LAW: none yet — every layer is standalone (no cross-layer file
+dependency; the riir-kat 5c→5d RUNLOG precedent is the shape to watch for).
+guard_parallel DRIVES the serial script (each lane =
+`ci_feature_guard.sh --layers <group>`) — deleting the serial script deletes
+the thing the driver runs. Never one without the other. Lane target trees tear
+down at gate close; `GUARD_PARALLEL_KEEP_TARGETS=1` keeps them. The v1 groups
+are a FIRST BALANCE — rebalance `DEFAULT_GROUPS` from the ⏱ table the driver
+prints after the first full-gate run on a quiet box. `EXCLUSIVE_LAYERS="6"` is
+the wall-clock census (the G2 bench asserts latency — the issue-137 census);
+layers 4/7 assert counts/numerics (load-invariant), so they stay lane-safe.
 - **Repo-birth gate discipline (T1.1e):** every `#![cfg]`-gated target carries its `required-features` row in the
   SAME commit. A whole-file-gated target without its row prints `ok. 0 passed`, exit 0, forever.
 - **G5 parity** runs before ANY published laya number; a failed gate marks the lane PROVISIONAL everywhere. Port

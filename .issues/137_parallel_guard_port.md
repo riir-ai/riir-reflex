@@ -1,7 +1,8 @@
 # Issue 137 — parallel guard port (plan-663 fleet rollout)
 
-**Status:** OPEN — unclaimed (fleet rollout; read the ported siblings before starting)
-**Claimed:** zed-212f6d25@m3, 1795976483, expires 2026-12-02T01:00:00+00:00
+**Status:** OPEN — in progress (parallel-guard fleet port; cheap validation COMPLETE, the one-lane end-to-end + first full-gate balance are QUIET-BOX-ONLY — see the ⏳ row)
+**Lease closed:** zed-212f6d25@m3, 1795976483, was expires 2026-12-02T01:00:00+00:00 — m3 offline, holder dark past expiry, zero port commits landed (lint sweep found the expired line 2026-12-02T01:37Z; folded on takeover)
+**Claimed:** zed-3f0b96e8@4090, 1796175465, expires 2026-12-04T02:00:00+00:00
 
 riir-ai plan 663 (`.plans/663_parallel_guard_driver.md`) ported seal-remake's
 parallel guard-lane shape (sprint!023_guard_serial; measured 3429 s parallel
@@ -23,12 +24,18 @@ Guard is 117 lines with `== [N/M] <label> ==` markers — the easiest variant: r
 
 ## Tasks
 
-- [ ] read the landed siblings' diffs first (three files each: guard wrapper, driver, AGENTS.md routing row)
-- [ ] port the machinery (the banner regex varies per repo — keep every banner byte-identical; the label-uniqueness checks stay untouched)
-- [ ] port the driver (EXCLUSIVE_LAYERS empty until a wall-clock census finds rows; GROUPING-LAW comment for any cross-layer file dependency — the riir-kat 5c→5d RUNLOG precedent; sibling barrier + 20 GiB floor + teardown ride the template)
-- [ ] validate cheap (bash -n; `--layers <one text-only layer>` + refusals rc 2; driver --dry-run coverage cross-check; one-lane end-to-end) — the first full-gate balance run belongs on a quiet box; rebalance DEFAULT_GROUPS from the ⏱ table it prints
-- [ ] AGENTS.md routing row (fleet wording is in the siblings)
+- [x] read the landed siblings' diffs first (three files each: guard wrapper, driver, AGENTS.md routing row) — note: the riir-train drivers carry the i723 Windows-port fixes (clone ladder `cp -cR` → reflink=auto → plain cp, hardlinks excluded; `uptime`-absent degrade) — the reflex port carries them FROM BIRTH (`782db3767`)
+- [x] port the machinery (banner regex `^echo "== \[(N/M)\]`; every banner byte-identical; label-uniqueness N/A — ids are 1..11; full/quick positional kept backward-compatible)
+- [x] port the driver (EXCLUSIVE_LAYERS="6" — the wall-clock census: the G2 bench asserts a p99 bar; GROUPING-LAW census: NONE; sibling barrier names katgpt-rs/riir-infer/riir-reflexer; 20 GiB floor + teardown ride the template; DEFAULT_GROUPS="1|2|3,5|4,7|8,9,10,11" v1 FIRST BALANCE)
+- [x] validate cheap (bash -n ×2; guard `--layers 99` + unknown-arg refusals rc 2; driver `--dry-run` plan/coverage/subset + `--layers 99`/`--groups 1|99` refusals rc 2; real text-only layer `--layers 9` PASS with ⏱ + SELECTED PASS COMPLETE; REAL RED proved on layer 8 — jq absent on this box, fail-fast fired, GUARD REDS named 8, rc 1 — the exact line the driver's lane_reds reads back; `quick --layers 8` positional compat OK). ⏳ one-lane end-to-end compile + the first full-gate balance: QUIET-BOX-ONLY (post-campaign; this box runs the i723 riir-train campaign until ~05:00Z 2026-12-02) — rebalance DEFAULT_GROUPS from the ⏱ table it prints
+- [x] AGENTS.md routing row (fleet wording per the siblings; GROUPING LAW = none yet)
 
 ## Expected gain
 
 MEDIUM — three clippy postures + the gate suite per landing.
+
+## Notes (2026-12-02 port session)
+
+- The layer-8 self-test RED on the 4090 is a BOX TOOLING GAP (jq absent — "the gold join needs jq — sync data from a jq host"), not a port defect: the layer runs `fetch_datasets.sh --self-test` unchanged. Guard REDS naming + fail-fast + rc 1 all exercised by it — the canary the validation plan wanted, for free.
+- Guard quick-mode contract preserved: layers 6/7 skip silently in quick (the [n/11] numbering is the partial signal); with `--layers`, unselected layers print `·· skip layer N` lines (new, honest) and the final line is `SELECTED PASS COMPLETE (layers: …)` — the driver greps the prefix, the appended `skipped:` disclosure rides it.
+- Whole-gate + selected postures byte-tested where cheap; the PARTIAL/full final lines unchanged for the unselected path.

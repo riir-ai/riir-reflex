@@ -2,7 +2,8 @@
 
 **Status:** OPEN — in progress (parallel-guard fleet port; cheap validation COMPLETE, the one-lane end-to-end + first full-gate balance are QUIET-BOX-ONLY — see the ⏳ row)
 **Lease closed:** zed-212f6d25@m3, 1795976483, was expires 2026-12-02T01:00:00+00:00 — m3 offline, holder dark past expiry, zero port commits landed (lint sweep found the expired line 2026-12-02T01:37Z; folded on takeover)
-**Claimed:** zed-3f0b96e8@4090, 1796175465, expires 2026-12-04T02:00:00+00:00
+**Lease closed:** zed-3f0b96e8@4090, 1796175465, was expires 2026-12-04T02:00:00+00:00 — expired DISCHARGED-PARTIAL (port + cheap validation landed under the lease; the one-lane cargo e2e lapsed — folded 2026-12-04 on takeover)
+**Claimed:** katgpt-rs-13@m3, 1796387981, expires 2026-12-05T12:39:41Z
 
 riir-ai plan 663 (`.plans/663_parallel_guard_driver.md`) ported seal-remake's
 parallel guard-lane shape (sprint!023_guard_serial; measured 3429 s parallel

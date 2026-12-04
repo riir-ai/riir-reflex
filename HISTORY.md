@@ -461,3 +461,7 @@ The lane landed `801ffca6` (2026-11-26): `src/lanes/sensenova.rs` (the repo's fi
 ## 2026-11-29 — http_mini socket-timeout errno test fixed for Windows (found by the i699 pre-flight on the 4090)
 
 `socket_timeout_spellings_carry_the_timeout_kinds` hard-coded the macOS errno values from the i068 diagnosis (EAGAIN 35 / ETIMEDOUT 60) and failed deterministically on Windows (`from_raw_os_error(35)` decodes to neither WouldBlock nor TimedOut there — first seen on this box running the lib suite during the i699 T2-s pre-flight, 772 passed / 1 failed, failure in 0.00 s = by construction, not load). Fix: per-target constants — Windows carries the WSA spellings (WSAEWOULDBLOCK 10035 / WSAETIMEDOUT 10060), non-Windows keeps the Darwin values; same two kind assertions, intent unchanged. http_mini 8/8 green at `--features laya-riir`; no production code touched (the read-site classification was already correct — only the test's constants were macOS-only).
+
+## 2026-12-04 — Issue 137 closed: plan-663 parallel guard port green end-to-end
+
+Port `782db3767`; exec-bit fix `7da30be3` (the Windows-born driver was 100644 — rc 126 on amo). Full parallel gate on amo job 6e864a02 @ `7da30be`: ALL LAYERS GREEN, wall 208 s (2 lanes + exclusive), teardown ≈2 GiB. Lease katgpt-rs-13@m3 1796387981 closed. Whole-gate quiet-box rebalance rides the next campaign.

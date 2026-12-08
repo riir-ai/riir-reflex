@@ -1,6 +1,6 @@
 # 015 — derived lane: per-suite authored scoring machinery, leakage-gated
 
-**Status:** open — plan filed 2026-12-07 (verdict session ff6fb6f8 AGREE round 1, five write-time amendments folded); tasks below unchecked. Companion skill: `katgpt-rs/.agents/skills/derived-suite/SKILL.md` (the procedure this plan implements); governing doctrine `grammar-not-answers` (riir-reflex), tuning loop `calibration-gate` (katgpt-rs).
+**Status:** open — plan filed 2026-12-07 (verdict session ff6fb6f8 AGREE round 1, five write-time amendments folded); Phase 0 + Phase 2 LANDED (T0–T6 done 2026-12-08, commits `411d28c` T0+T1 · `fb83e59` T2–T6); REMAINS: T7 pilot cells (quiet-box-gated — needs bench_preflight PASS + PROVENANCE; the pilot set massive_intent_en/banking77/sst5's derived reads are UNBURNED) · T8 the GOAT verdict · T4b the paraphrase echo arm (its generator is its own design task — TRAIN-POOL text only). Companion skill: `katgpt-rs/.agents/skills/derived-suite/SKILL.md` (the procedure this plan implements); governing doctrine `grammar-not-answers` (riir-reflex), tuning loop `calibration-gate` (katgpt-rs).
 **Claimed:** zed-housekeeping@amo, 1796770000, expires 2026-12-10T14:00:00Z
 
 ## Goal

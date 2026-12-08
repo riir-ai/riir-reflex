@@ -1,0 +1,58 @@
+{
+  "format_version": 1,
+  "recipes": [
+    {
+      "suite": "banking77",
+      "base_lane": "ridge",
+      "features": [
+        {
+          "op": "tfidf",
+          "max_features": {
+            "value": 2048,
+            "tag": { "kind": "cal-fit", "split": "blake3:b77cal" }
+          }
+        },
+        {
+          "op": "rr-fusion",
+          "k": { "value": 8, "tag": { "kind": "cite", "ref": "plan 015 T7 bar" } }
+        }
+      ],
+      "rescoring": [
+        {
+          "op": "margin",
+          "weight": { "value": 0.35, "tag": { "kind": "cal-fit", "split": "blake3:b77cal" } }
+        }
+      ]
+    },
+    {
+      "suite": "sst5",
+      "base_lane": "modelless",
+      "rescoring": [
+        {
+          "op": "coverage",
+          "weight": { "value": 0.5, "tag": { "kind": "cite", "ref": "plan 015 §algebra" } }
+        },
+        {
+          "op": "positional-band",
+          "bands": {
+            "value": [
+              { "lo": 0, "hi": 1, "weight": 1.0 },
+              { "lo": 2, "hi": 3, "weight": 0.85 }
+            ],
+            "tag": { "kind": "cal-fit", "split": "blake3:sstcal" }
+          }
+        }
+      ]
+    },
+    {
+      "suite": "massive_intent_en",
+      "base_lane": "nb",
+      "features": [
+        {
+          "op": "pmi-svd",
+          "rank": { "value": 64, "tag": { "kind": "cal-fit", "split": "blake3:miccal" } }
+        }
+      ]
+    }
+  ]
+}

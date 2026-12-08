@@ -1186,6 +1186,13 @@ pub fn synthetic_suite_names() -> Vec<&'static str> {
         .collect()
 }
 
+/// Every registered suite name, derived from the registry — never hand-typed. The
+/// derived lane's recipe format validates its `suite` rows against this (plan 015 T1:
+/// an unknown suite refuses by name).
+pub fn all_suite_names() -> Vec<&'static str> {
+    SUITES.iter().map(|s| s.name).collect()
+}
+
 fn families_synth_semantic_defects() -> SynthData {
     crate::harness::families::synth_semantic_defects()
 }

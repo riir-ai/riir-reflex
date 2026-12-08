@@ -34,27 +34,60 @@ protocol.
 
 ## Phase 0 — seat + format
 
-- [ ] T0 — read `src/harness/` lane wiring + the arsenal per-suite seating table + the
-      instinct `LaneBackend`/`Ext` seam; DECIDE the seat. Lean per the verdict: a HARNESS LANE
-      ARM (the seating table + native-only harness already exist; a LaneBackend impl adds a
-      cross-crate seam for an unproven lane). Record the decision + reasons in this file
-      before Phase 1 starts — the decision does not stay open past Phase 0.
-- [ ] T1 — recipe format v1 (serde-only module in `src/harness/` first; leaf-crate extraction
-      deferred to the second consumer — the todogram/strategyvocab shape): rows
-      `{ suite, features[], rescoring[], base_lane }` over the bounded algebra
-      (lexical tf-idf / RR-fusion · PMI-SVD drop-leading-cosine · top-k + stable matching ·
-      margin / coverage / positional-band rescoring · base composition on an incumbent head);
-      `FORMAT_VERSION` + golden fixture + refusal battery (unknown operator, unknown suite,
-      untagged constant — see T5). Constants carry provenance tags: `cal-fit` + cal-split hash,
-      or an external citation.
+**T0 DECIDED 2026-12-08 (zed-housekeeping@amo): HARNESS LANE ARM — the verdict's lean
+confirmed at the seams.** The decision's reasons, read at source:
 
-## Phase 1 — interpreter + fit
+1. **The harness lane family is the established pattern for exactly this:**
+   `src/harness/runner/{nb_lane,ridge_lane,oc_lane,genome_lane,lepski_depth}.rs` —
+   sibling modules carrying selection/candidate structs + a cal-side fit + report-only
+   `Selection` outputs, seated through a CLI flag (`--nb-select`/`--ridge-select`/
+   `--genome-select`, `src/bin/harness.rs` L755+). A derived lane joins as
+   `runner/derived_lane.rs` + `--derived-ab` — zero new seams.
+2. **The instinct `LaneBackend`/`Ext` seam is the WRONG tier** (`../riir-instinct/src/server.rs`):
+   it is a cross-crate SERVING extension point (a per-suite server rung) — seating an
+   unproven comparison-only lane there would (a) violate the plan's own non-goal ("not a
+   serve-path lane"), (b) add a cross-repo surface before any GOAT verdict, and (c) couple
+   the recipe interpreter's evolution to a serving contract. Re-open ONLY after a T8 GOAT
+   pass names a serve consumer.
+3. **The arsenal seating table stays untouched** — the derived lane never serves, so no
+   manifest row exists or is needed; the per-suite recipe DATA (T1) is the lane's own
+   seating surface, loaded by the harness flag.
 
+Consequence for T1: the recipe format lives in `src/harness/` (serde-only; leaf-crate
+extraction deferred per the plan's own deferral row), the runner arm in
+`src/harness/runner/derived_lane.rs`, the flag `--derived-ab` beside `--ridge-select`.
+
+- [x] T0 — read `src/harness/` lane wiring + the arsenal per-suite seating table + the
+      instinct `LaneBackend`/`Ext` seam; DECIDE the seat — DONE 2026-12-08, the decision
+      and reasons recorded above (the verdict's lean confirmed; nothing stays open).
+- [x] T1 — recipe format v1 — DONE 2026-12-08 (zed-housekeeping@amo, this session):
+      `src/harness/derived_recipe.rs` (serde-only, ungated, no engine dep; the module doc
+      carries the closed algebra): `RecipeFile { format_version, recipes[Recipe {
+      suite, base_lane, features[], rescoring[] }] }`; features `tfidf{max_features}` ·
+      `rr-fusion{k}` · `pmi-svd{rank}` (the format carries the heavy row now so a v1
+      recipe stays loadable before T2's fast path; the COMPUTE stays T2-flagged);
+      rescoring `margin{weight}` · `coverage{weight}` · `positional-band{bands}`;
+      base_lane `modelless|nb|ridge`. THE PROVENANCE LAW structural at parse: every
+      numeric/list constant rides `Tagged { value, tag: CalFit{split} | Cite{ref} }` — a
+      bare number refuses naming the expected shape, a cal-fit tag without a split
+      refuses (`UntaggedSplit`), the unknown-suite check runs against the registry
+      (`runner::all_suite_names()` — added beside `synthetic_suite_names`, derived never
+      hand-typed), duplicate suite rows + inverted/empty band tables + version mismatch
+      refuse by name. Golden fixture `src/harness/fixtures/derived_recipe_v1.json`
+      (3 recipes covering every operator + both provenance kinds) round-trips
+      byte-identical (fixed-point pinned). Gates: 5 module tests (golden round-trip,
+      every refusal arm by name, bare-constant/missing-tag refusals, unknown
+      operator/base-lane, the legal empty control recipe) + workspace clippy -D clean
+      + 779 lib green. The empty ops recipe is LEGAL (the honest control arm — base
+      composition alone); documented in the format doc.
 - [ ] T2 — the interpreter over the closed algebra: deterministic, zero neural deps,
       `katgpt-core` the only foreign dep (AFTER the boundary-guard run above); tie rules
       pinned per the Issue-940 law (fixed fold order, first-index ties); PMI-SVD behind a
       feature flag (heavy). Algebra extensions: one deliberate PR per operator, and the
       extension PR itself passes the echo + audit gates before the operator lands.
+      **NEXT-SESSION LANE** — T0+T1 landed this session; the boundary-guard run is T2's
+      FIRST step (its precondition), then the runner arm `runner/derived_lane.rs` + the
+      `--derived-ab` flag seat per T0's decision.
 - [ ] T3 — cal-only fit loader: recipes fit on the cal slice; freeze gate = BLAKE3 of the
       split id list + the recipe digest stamped into the run receipt.
 

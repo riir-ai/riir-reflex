@@ -4,6 +4,10 @@
 //! engine, so it rides the same feature.
 // Box-state provenance stamped into every run's meta (Issue 021 T7).
 pub mod box_state;
+// Plan 015 T1 — the derived lane's recipe FORMAT v1 (bounded algebra + the provenance
+// law, structural at parse). Ungated + pure: serde only, no engine dep; the interpreter
+// (T2) and the cal-fit loader (T3) are the runner half's.
+pub mod derived_recipe;
 // Sprint!136 — the mid-run load sampler (the window BETWEEN the edges).
 pub mod load_watch;
 // Issue 038 T4′ — the cascade lane's pure composer (ungated: no engine dep).

@@ -139,6 +139,12 @@ cargo run --release --bin harness -- --ceiling-probe --suite sst5 --out .benchma
 # Set-refine A/B (Issue 090 C2 / katgpt-rs Plan 627, opt-in `set_refine`, Bench 150 — MEASURED NEGATIVE, stays opt-in;
 # re-open = a different key family, never a γ/τ retune):
 cargo run --release --features set_refine --bin harness -- --set-refine-ab --out .benchmarks/150_set_refine_ab_goat
+# The derived lane (plan 015 — per-suite authored scoring recipes over the bounded interpreter; T2–T6 landed 2026-12-08,
+# `fb83e59`; pilot T7 pending). ONE frozen test read per (suite, split), ledger-refused on repeat (--derived-new-holdout
+# supersedes with disclosure, default ledger .benchmarks/derived_read_ledger.json); the relabel echo gate runs cal-side
+# BEFORE the test read (no drop = ECHO refusal — the features read structure, not label content). Ungated in the harness
+# bin; pmi-svd recipes additionally need --features derived_pmi_svd:
+cargo run --release --bin harness -- --derived-ab .plans/derived_recipes.json --suites banking77 --bm25-floor --out .benchmarks/<N>_derived_pilot
 # Label-perm probe (riir-train 657 R8 — seeded Sattolo label-STRING rename over the suite's option-key alphabet;
 # options+gold ride σ; the DEFAULT arm relabels corpus+domains too — the invariance arm; --label-perm-keep-corpus
 # is the by-name-binding control (renamed keys on the identity corpus → drafter-only). NOT Bench 119 (formatting-flip).

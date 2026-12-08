@@ -88,3 +88,6 @@ Own Thai decision-head training deferred (extends 002's deferral): Apache-2.0 we
 - No Thai-specific typed-decision model prior art beyond OpenThai itself (first mover, 2026-09-22; searched 2026-09-25).
 
 No PoC required: no quality-parity claim is made by us — their numbers cited as published, ours to be measured by the lane when it runs (plan 003); the lane IS the measurement instrument.
+
+
+> **PASS-Redirects (synthesis):** Zheng, Li, Liu, Chen, Qu, Lv, Sun, Li, Huang, Song, Wu, Yu [arXiv:2611.27673 "Hy-MT3: More Accurate, Robust and Practical Multilingual Translation Models in the Wild"] — game-localization MT model family + TransRubric judge; verdict PASS (full record: ../../riir-train/.research/512_Hy_MT3_Game_Localization_MT_Verdict.md): no modelless consumer — the placeholder-parity class its game-eval criteria suggested is already strip-mitigated in seal-view buff_bar (residue filed seal-sprints sprint!407), and the MT-teacher lane is DORMANT with named re-open triggers; recorded here because an MT lane would follow this note's external-specialist-as-measurement-lane law.

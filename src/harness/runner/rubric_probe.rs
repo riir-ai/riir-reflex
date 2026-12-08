@@ -169,6 +169,7 @@ fn rubric_suite<const N: usize>(
         mc_ab: None,
         density_gate: false,
         set_refine: None,
+        derived: None,
         gate_fit_cases_override: None,
         leak_flags: None,
     };

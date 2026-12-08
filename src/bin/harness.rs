@@ -23,6 +23,15 @@
 //!                                      [--set-refine-tau F] (needs --features
 //!                                       set_refine; absent build → the flag
 //!                                       refuses loud naming the rebuild)
+//!                                      [--derived-ab RECIPE.json]
+//!                                      [--derived-ledger PATH]
+//!                                      [--derived-new-holdout] (plan 015: the
+//!                                       derived lane's per-suite classical
+//!                                       recipes over the bounded interpreter;
+//!                                       one frozen test read per (suite,
+//!                                       split), ledger-refused on repeat;
+//!                                       the relabel echo gate runs cal-side
+//!                                       before any test read)
 //!                                      [--label-perm] [--label-perm-max-cases N]
 //!                                      [--label-perm-keep-corpus] (exclusive
 //!                                       early-exit probe; report-only;
@@ -706,6 +715,29 @@ fn harness_main() {
                 die("--set-refine-* needs the set_refine feature — rebuild: \
                  cargo build --release -p riir-reflex --bin harness --features set_refine")
             }
+            // Plan 015 — the derived lane (`--derived-ab <recipe.json>`;
+            // report-only; the ledger + echo gates run inside the pass).
+            "--derived-ab" => {
+                i += 1;
+                let path = args
+                    .get(i)
+                    .unwrap_or_else(|| die("--derived-ab needs a recipe JSON path"))
+                    .clone();
+                let src = std::fs::read_to_string(&path)
+                    .unwrap_or_else(|e| die(&format!("--derived-ab: cannot read {path}: {e}")));
+                let file = riir_reflex::harness::derived_recipe::RecipeFile::parse(&src)
+                    .unwrap_or_else(|e| die(&format!("--derived-ab: {e}")));
+                opts.derived_ab = Some(file);
+            }
+            "--derived-ledger" => {
+                i += 1;
+                let path = args
+                    .get(i)
+                    .unwrap_or_else(|| die("--derived-ledger needs a path"))
+                    .clone();
+                opts.derived_ledger = Some(std::path::PathBuf::from(path));
+            }
+            "--derived-new-holdout" => opts.derived_new_holdout = true,
             "--nli-feature-ab" => opts.nli_feature_ab = true,
             "--nli-m1" => opts.nli_m1 = true,
             #[cfg(feature = "mc_ensemble")]

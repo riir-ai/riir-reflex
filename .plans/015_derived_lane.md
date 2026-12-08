@@ -80,34 +80,118 @@ extraction deferred per the plan's own deferral row), the runner arm in
       operator/base-lane, the legal empty control recipe) + workspace clippy -D clean
       + 779 lib green. The empty ops recipe is LEGAL (the honest control arm — base
       composition alone); documented in the format doc.
-- [ ] T2 — the interpreter over the closed algebra: deterministic, zero neural deps,
-      `katgpt-core` the only foreign dep (AFTER the boundary-guard run above); tie rules
-      pinned per the Issue-940 law (fixed fold order, first-index ties); PMI-SVD behind a
-      feature flag (heavy). Algebra extensions: one deliberate PR per operator, and the
-      extension PR itself passes the echo + audit gates before the operator lands.
-      **NEXT-SESSION LANE** — T0+T1 landed this session; the boundary-guard run is T2's
-      FIRST step (its precondition), then the runner arm `runner/derived_lane.rs` + the
-      `--derived-ab` flag seat per T0's decision.
-- [ ] T3 — cal-only fit loader: recipes fit on the cal slice; freeze gate = BLAKE3 of the
-      split id list + the recipe digest stamped into the run receipt.
+- [x] T2 — the interpreter over the closed algebra — DONE 2026-12-08
+      (zed-housekeeping@amo, this session): `src/harness/derived_interpreter.rs`
+      (ungated, std + serde only — ZERO deps, not even blake3; the composition
+      semantics are the module doc's law): lists = [base] → feature walk in
+      declared order (tfidf pushes a cosine-to-centroid list; pmi-svd pushes a
+      latent list; rr-fusion fuses ALL accumulated lists into ONE
+      reciprocal-rank list and replaces the accumulator) → >1 surviving list
+      refuses (`UnfusedLists` — rr-fusion is the ONLY composition operator;
+      nothing sums implicitly) → rescoring in declared order (margin = the
+      LEADING option's decisiveness boost `1 + w·max(0, s_i − runner-up)` — a
+      global margin is a uniform scale and could never move a pick; coverage =
+      per-label assigned token-mass share, tfidf-required; positional-band =
+      declared-order multiply-through) → pick = `argmax_first` (the harness's
+      own first-index law, one home here). Determinism (Issue-940): sequential
+      f64 folds, BTreeMap term maps (lexicographic), full comparators (df
+      desc, term asc), ranks = strictly-greater counts, fixed Jacobi pivot
+      order. THE CAL-ONLY FIT (T3's loader half, same commit): `DerivedFit::fit`
+      (smoothed idf = the sklearn convention, named; per-label L2 centroids;
+      the recipe re-audits FIRST — T5's read-time half). PMI-SVD: the compute
+      is feature-gated `derived_pmi_svd` (PPMI over a ±2 window, row
+      normalization, Gram = XᵀX, cyclic-Jacobi eigendecomposition, directions
+      2..=rank+1 — the LEADING direction DROPPED per the format's documented
+      dominant-direction removal); a recipe carrying the op without the
+      feature refuses typed (`FeatureUnavailable`) via the ONE-shape
+      `pmi_fit` helper (a cfg'd expression block mistypes the arm — found
+      live). Gates: 14 module tests (default) + 17 with the feature
+      (cluster separation through the latent space, the rank clamp, bit-
+      determinism); the audit-rerun refusal (a rotted tag between load and
+      read refuses), unfused/slot-mismatch/coverage-without-tfidf/empty-cal
+      refusals by name.
+      **NEXT-SESSION LANE** — T0+T1 landed this session; the boundary-guard
+      run is T2's FIRST step (its precondition), then the runner arm
+      `runner/derived_lane.rs` + the `--derived-ab` flag seat per T0's decision.
+      (Record: the boundary-guard run PASSED — `ci_boundary_contract.sh
+      --repo riir-reflex` exit 0 unpiped, 7 cross-repo edges, zero violations,
+      before any interpreter code landed; T2 landed IN THIS SESSION below —
+      the lane note is historical.)
+- [x] T3 — cal-only fit loader — DONE 2026-12-08 (with T2, same module): the
+      fit's inputs are cal docs ONLY (one (state text, gold label) pair per
+      cal question — the `nb_lane::pseudo_docs` convention); noul questions
+      refuse typed (the v1 algebra's choice/score shape); the freeze stamps
+      ride the record (T6): recipe_digest = BLAKE3 over the canonical compact
+      JSON, split_digest = BLAKE3 over the test split's case-id sequence
+      (0x00 separators), both in `DerivedAbRecord` + every ledger entry.
+- [x] T4 — the echo gates — T4a (the relabel probe) DONE 2026-12-08 with T6:
+      `relabel_echo` re-fits on a relabelled cal assignment and compares the
+      composed cal accuracy; a recipe whose permuted accuracy does not DROP
+      refuses the arm ("ECHO = the lane dies" — the refusal fires BEFORE the
+      test read, and a refused arm never rebuilds an nb/ridge head on the
+      test slice). The relabel ladder (`relabel_order`) walks deterministic
+      seed derivatives until the Fisher–Yates draw MOVES (the identity draw
+      would echo a fit against itself and fire on every recipe — found by
+      the gate's own fixture, 4 attempts needed at n=2); exhaustion refuses
+      loud. Control recipes (base-only) skip the gate — nothing content-
+      fitted to echo; sub-2-label suites disclose no echo (Sattolo
+      degenerates). TEST DESIGN FINDING recorded: a 2-label fixture cannot
+      degrade (a rank swap fuses to an exact tie and first-index keeps slot
+      0 standing) — the survives-fixture uses three clusters with truth-
+      aligned base ranks. T4b (the paraphrase arm) STAYS OPEN — its
+      generator is its own design task (TRAIN-POOL text only, the recorded
+      plan fact).
+- [x] T5 — the structure-key audit gate — DONE 2026-12-08 (the read-time
+      half with T2): `Recipe::audit()` in `derived_recipe.rs` is the SAME
+      tag-walk the parse validator binds (validate() now delegates to it —
+      load and read can never disagree about what a legal tag is); the
+      interpreter's fit runs it first. Bands/empty-table checks ride the
+      same walk. (The identifier half — test ids/texts in recipes — is
+      structural: the format carries NO string fields that could name a
+      test id beyond the suite key, which the registry validates.)
+- [x] T6 — the `--derived-ab` paired frozen-read runner — DONE 2026-12-08
+      (zed-housekeeping@amo, this session): `runner/derived_lane.rs` — the
+      pass seats beside the other modelless A/B arms in `LaneResult.derived_ab`
+      (skip-when-None); the incumbent arm IS the row's own raw forced read
+      (`base_lane = modelless` reads `raw_eval.probs` directly; `nb`/`ridge`
+      rebuild the head at ITS cal-selected posture ON TOP of the run's fitted
+      cfg, requiring an armed `--nb-select`/`--ridge-select` — a recipe's
+      base must be a REAL fitted head, refused by name otherwise); pairing =
+      flip decomposition + Δ accuracy + `probe_delta_lcb95` (the cascade
+      statistic, one home); box state captured into the record; the floor
+      row is the suite row's own `bm25_floor` (arm `--bm25-floor` alongside —
+      never duplicated). THE READ LEDGER: `DerivedReadLedger` (versioned
+      JSON, default `.benchmarks/derived_read_ledger.json`, `--derived-ledger`
+      overrides) — load/`check`/`stamp_and_save` (pid-suffixed tmp + rename,
+      never a fixed temp path); a second read on the same (suite, split)
+      REFUSES naming the prior stamp + recipe + remedy; `--derived-new-holdout`
+      supersedes with the prior record disclosed in the new entry. Flags:
+      `--derived-ab <recipe.json>` / `--derived-ledger <path>` /
+      `--derived-new-holdout` in the harness bin. Wiring: `RunOptions`
+      (+ `derived_arm(suite)` — the per-suite seat; `lanes_off` defaults),
+      `ModellessInput.derived` (11 construction sites, all None), the laya
+      lanes carry `derived_ab: None` (the None wire law). Gate results:
+      802 lib tests (default) + 876 (all-features), clippy -D ×3 postures
+      (default/all-features/no-default-features), fmt gate PASS, numbering
+      gate green. **SMOKED LIVE** on ag_news (the pilot set untouched — the
+      smoke burned only ag_news's derived read, into a /tmp ledger, at load
+      13.7-16.8 DISCLOSED — functional only, never a quoted cell):
+      Δ+0.1125 (lcb95 +0.0549), 81 flips (+63/−18), echo survived (honest
+      0.665 vs permuted 0.240 over 200 cal questions), fit info disclosed
+      (512 terms / 200 docs / 0 fallbacks), digests + ledger entry verified;
+      the SECOND run refused by the frozen-read law, naming the remedy.
+      En-route repairs: the no-default-features posture was PRE-EXISTING RED
+      at HEAD (T1's registry check referenced the modelless-gated runner —
+      found by this session's posture run, fixed by cfg'ing the check to the
+      execution posture: no execution path exists at flag-off, so the gate
+      cannot be bypassed by the compile-out; the flag-off lane now compiles
+      clean).
+      **BOUNDARY NOTE**: the T2 precondition's boundary-guard run
+      (`ci_boundary_contract.sh --repo riir-reflex`) PASSED (exit 0 unpiped,
+      7 cross-repo dep edges, zero violations) — the interpreter landed ZERO
+      new dep edges (std + serde only).
 
-## Phase 2 — gates + frozen read
-
-- [ ] T4 — echo-gate arm with TWO concrete probes: (a) relabel/permute the dev probe reusing
-      `permutation.rs`/`perm_probe.rs` (Sattolo-class seeded relabel); (b) a paraphrase arm —
-      paraphrases generated from TRAIN-POOL text only, never from test items (stated here so
-      the generator's data source is a design fact, not an accident). GATE: echo flip ⇒ the
-      feature is benchmark-conditioned, refused.
-- [ ] T5 — structure-key audit gate: identifiers (test ids, test-query texts, row-position
-      priors) AND constants — every numeric/list constant must carry its provenance tag; an
-      untagged constant refuses the recipe by name (data smuggles logic without naming a test
-      id). Typed refusal; runs at load AND at read time.
-- [ ] T6 — the `--derived-ab` paired frozen-read runner: paired table vs the incumbent head
-      (same split, same seed), paired delta with LB95, floor row (BM25-floor/naive per
-      suite), box-state provenance. READ LEDGER: one frozen test read per (suite, split
-      hash), stamped into the receipt; a second read on the same split REFUSES unless a new
-      holdout is declared and the old read is disclosed in the new record. The ledger is per
-      suite-split, never per recipe.
+## Phase 2 — gates + frozen read (T4/T5/T6 — all landed with the pass, above)
 
 ## Phase 3 — pilot + verdict
 

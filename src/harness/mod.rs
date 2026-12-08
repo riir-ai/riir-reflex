@@ -8,6 +8,11 @@ pub mod box_state;
 // law, structural at parse). Ungated + pure: serde only, no engine dep; the interpreter
 // (T2) and the cal-fit loader (T3) are the runner half's.
 pub mod derived_recipe;
+// Plan 015 T2/T3 — the derived lane's INTERPRETER over the closed algebra: the cal-only
+// fit + the composed score, deterministic (Issue-940 tie/fold laws), zero neural deps.
+// The pmi-svd compute is feature-gated (`derived_pmi_svd`); the runner half (the paired
+// A/B + the frozen-read ledger) is `harness::runner::derived_lane`.
+pub mod derived_interpreter;
 // Sprint!136 — the mid-run load sampler (the window BETWEEN the edges).
 pub mod load_watch;
 // Issue 038 T4′ — the cascade lane's pure composer (ungated: no engine dep).

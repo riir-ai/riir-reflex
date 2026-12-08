@@ -191,6 +191,59 @@ impl std::fmt::Display for RecipeError {
 
 impl std::error::Error for RecipeError {}
 
+impl Recipe {
+    /// The provenance tag-walk as a BORROWED check (plan 015 T5 — the audit gate's
+    /// read-time half): the same law the parse validator binds, re-run by the
+    /// interpreter before any fit scores. A recipe is audited at load AND at read
+    /// time; a tag that lost its split between the two refuses here by name.
+    pub fn audit(&self) -> Result<(), RecipeError> {
+        for f in &self.features {
+            if let Provenance::CalFit { split } = match f {
+                FeatureOp::Tfidf { max_features } => &max_features.tag,
+                FeatureOp::RrFusion { k } => &k.tag,
+                FeatureOp::PmiSvd { rank } => &rank.tag,
+            } && split.trim().is_empty()
+            {
+                return Err(RecipeError::UntaggedSplit {
+                    suite: self.suite.clone(),
+                });
+            }
+        }
+        for op in &self.rescoring {
+            let tag = match op {
+                RescoreOp::Margin { weight } => &weight.tag,
+                RescoreOp::Coverage { weight } => &weight.tag,
+                RescoreOp::PositionalBand { bands } => &bands.tag,
+            };
+            if let Provenance::CalFit { split } = tag
+                && split.trim().is_empty()
+            {
+                return Err(RecipeError::UntaggedSplit {
+                    suite: self.suite.clone(),
+                });
+            }
+            // A band table must be well-formed regardless of provenance: bands
+            // non-empty, lo<=hi per band (an inverted band is an authoring bug, not
+            // a fitted constant).
+            if let RescoreOp::PositionalBand { bands } = op {
+                if bands.value.is_empty() {
+                    return Err(RecipeError::Malformed {
+                        line: 0,
+                        msg: format!("recipe `{}`: an empty positional-band table", self.suite),
+                    });
+                }
+                if bands.value.iter().any(|b| b.lo > b.hi) {
+                    return Err(RecipeError::Malformed {
+                        line: 0,
+                        msg: format!("recipe `{}`: an inverted band (lo > hi)", self.suite),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 impl RecipeFile {
     /// Parse + validate a recipe file. Every refusal names its row (the suite or the
     /// line); the golden fixture round-trips byte-identically through
@@ -225,61 +278,29 @@ impl RecipeFile {
             if r.suite.trim().is_empty() {
                 return Err(RecipeError::EmptySuite);
             }
-            if !crate::harness::runner::all_suite_names().contains(&r.suite.as_str()) {
-                return Err(RecipeError::UnknownSuite {
-                    suite: r.suite.clone(),
-                });
-            }
             if seen.contains(&r.suite.as_str()) {
                 return Err(RecipeError::DuplicateSuite {
                     suite: r.suite.clone(),
                 });
             }
             seen.push(&r.suite);
-            // The provenance law's load-time half: a cal-fit tag must NAME its split.
-            for f in &r.features {
-                if let Provenance::CalFit { split } = match f {
-                    FeatureOp::Tfidf { max_features } => &max_features.tag,
-                    FeatureOp::RrFusion { k } => &k.tag,
-                    FeatureOp::PmiSvd { rank } => &rank.tag,
-                } && split.trim().is_empty()
-                {
-                    return Err(RecipeError::UntaggedSplit {
-                        suite: r.suite.clone(),
-                    });
-                }
+            // The unknown-suite check reads the harness REGISTRY, which lives in
+            // the modelless-gated runner — the only module that can EXECUTE a
+            // recipe anyway (the flag-off posture compiles the format for
+            // tooling; no execution path exists there, so this gate cannot be
+            // bypassed by the compile-out).
+            #[cfg(feature = "modelless")]
+            if !crate::harness::runner::all_suite_names().contains(&r.suite.as_str()) {
+                return Err(RecipeError::UnknownSuite {
+                    suite: r.suite.clone(),
+                });
             }
-            for op in &r.rescoring {
-                let tag = match op {
-                    RescoreOp::Margin { weight } => &weight.tag,
-                    RescoreOp::Coverage { weight } => &weight.tag,
-                    RescoreOp::PositionalBand { bands } => &bands.tag,
-                };
-                if let Provenance::CalFit { split } = tag
-                    && split.trim().is_empty()
-                {
-                    return Err(RecipeError::UntaggedSplit {
-                        suite: r.suite.clone(),
-                    });
-                }
-                // A band table must be well-formed regardless of provenance: bands
-                // non-empty, lo<=hi per band (an inverted band is an authoring bug, not
-                // a fitted constant).
-                if let RescoreOp::PositionalBand { bands } = op {
-                    if bands.value.is_empty() {
-                        return Err(RecipeError::Malformed {
-                            line: 0,
-                            msg: format!("recipe `{}`: an empty positional-band table", r.suite),
-                        });
-                    }
-                    if bands.value.iter().any(|b| b.lo > b.hi) {
-                        return Err(RecipeError::Malformed {
-                            line: 0,
-                            msg: format!("recipe `{}`: an inverted band (lo > hi)", r.suite),
-                        });
-                    }
-                }
-            }
+            #[cfg(not(feature = "modelless"))]
+            let _ = &r.suite;
+            // The provenance law's load-time half: ONE walk, shared with the read-time
+            // audit ([`Recipe::audit`]) — load and read can never disagree about what
+            // a legal tag is.
+            r.audit()?;
         }
         Ok(self)
     }

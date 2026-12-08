@@ -284,6 +284,10 @@ pub use risk_target::{
 mod bm25_lane;
 pub use bm25_lane::Bm25FloorReport;
 
+// Plan 015 T4a/T6 — the derived lane's runner half: the paired frozen-read A/B
+// (`--derived-ab`), the relabel echo gate, and the durable frozen-read ledger.
+pub mod derived_lane;
+
 // Issue 121 B1/B2 — the per-row flip census (report-only exclusive mode).
 mod row_flip;
 pub use row_flip::{
@@ -1647,6 +1651,16 @@ pub struct LaneResult {
     #[cfg(feature = "set_refine")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub set_refine_ab: Option<super::set_refine_ab::SetRefineAbRecord>,
+    /// Plan 015 (`--derived-ab <recipe.json>`): the derived lane's paired
+    /// A/B record — the recipe-driven composed head vs the incumbent over
+    /// ONE frozen test read, with the cal-only fit provenance, the relabel
+    /// echo verdict (T4a), the box state, and the frozen-read ledger
+    /// stamp (the durable second-read refusal record). Report-only: the
+    /// published row stays the incumbent's; adoption is the plan-015 T8
+    /// GOAT verdict. None = the arm did not run (no recipe row for this
+    /// suite / the laya lanes).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub derived_ab: Option<derived_lane::DerivedAbRecord>,
     /// Issue 024 T3: hard accuracy over the eval rows NOT leak-flagged —
     /// the same forced-row walk `hard` reads, restricted to the unflagged
     /// cases. None = feature off / suite out of scope / every row flagged
@@ -3382,6 +3396,10 @@ struct ModellessInput<'a> {
     /// None = the arm is off / the feature compiled out.
     #[cfg_attr(not(feature = "set_refine"), allow(dead_code))]
     pub set_refine: Option<(f32, f32)>,
+    /// Plan 015 (`--derived-ab`): this suite's derived recipe + the arm's
+    /// ledger posture. None = the arm is off for this suite (no recipe
+    /// row for it, or the flag absent).
+    pub derived: Option<derived_lane::DerivedArm<'a>>,
     /// The gate-fit slice OVERRIDE (rethink plan 018's `--cal-from-val`
     /// defect-repair): the fused-gate thresholds fit on THESE cases instead
     /// of the stratified selection slice, while the corpus stays `train`
@@ -5058,6 +5076,41 @@ fn run_modelless<const N: usize>(
         inp.cap_source_base
     };
 
+    // Plan 015 (`--derived-ab`): the derived lane's paired A/B — report-
+    // only, over the SAME frozen test read the row publishes. The nb/
+    // ridge postures are captured HERE, before the LaneResult literal
+    // consumes the selections by move; the pass itself re-audits the
+    // recipe (T5), runs the relabel echo gate (T4a, cal-only, BEFORE the
+    // test read), reads once, and stamps the durable ledger.
+    let derived_record = match inp.derived {
+        Some(ref arm) => {
+            let nb_posture = nb_selected.as_ref().map(|s| derived_lane::NbPosture {
+                scale: s.selected_scale,
+                alpha: s.selected_alpha,
+                noul_domain: s.selected_noul_domain,
+                view: s.selected_view,
+            });
+            let ridge_scale = ridge_selected.as_ref().map(|s| s.selected_scale);
+            let build = |dcfg: EngineConfig| build_at_posture(dcfg);
+            Some(derived_lane::derived_ab_pass(
+                arm,
+                spec.name,
+                &build,
+                &fitted_cfg_for_transductive,
+                nb_posture,
+                ridge_scale,
+                &suite.cases,
+                state_strs,
+                &cal_cases,
+                cal_state_strs,
+                labels,
+                &raw_eval,
+                &cal_eval,
+            )?)
+        }
+        None => None,
+    };
+
     // Issue 057: the digest covers exactly the timed engine's corpus — the
     // capped drafter docs + the count-table sets when the final posture
     // arms them (`fitted_cfg_for_transductive` is the same cfg every
@@ -5286,6 +5339,10 @@ fn run_modelless<const N: usize>(
             } else {
                 None
             },
+            // Plan 015 (`--derived-ab`): the derived lane's paired A/B —
+            // report-only, over the SAME frozen test read the row
+            // publishes (the incumbent arm IS this row's raw read).
+            derived_ab: derived_record,
         },
         modelless_questions,
     ))
@@ -6498,6 +6555,7 @@ pub mod seat {
             mc_ab: None,
             density_gate: false,
             set_refine: None,
+            derived: None,
             leak_flags: None,
         };
         let fp = super::fit_posture_inner::<N>(&inp)?;
@@ -7159,6 +7217,19 @@ pub struct RunOptions {
     /// negative → the 0.5 default; envelope τ 0.4–0.7).
     #[cfg(feature = "set_refine")]
     pub set_refine_tau: f32,
+    /// Plan 015 (`--derived-ab <recipe.json>`): the derived lane's
+    /// per-suite recipes — the harness loads the file ONCE (parse
+    /// refusals name their line), and the arm seats per suite off the
+    /// matching recipe row. None = the arm is off (the default).
+    pub derived_ab: Option<crate::harness::derived_recipe::RecipeFile>,
+    /// `--derived-ledger <path>` — the frozen-read ledger's file (the
+    /// durable second-read refusal record). None = the lane default
+    /// (`.benchmarks/derived_read_ledger.json`).
+    pub derived_ledger: Option<PathBuf>,
+    /// `--derived-new-holdout` — declare a NEW holdout for this run: a
+    /// prior (suite, split) ledger entry no longer refuses, and the new
+    /// entry discloses the record it superseded. Never a default.
+    pub derived_new_holdout: bool,
     /// Fitted per-label head blend scale for the modelless lane (issue 030
     /// lever 4; `--head-scale`). 0.0 = OFF — the byte-identical pre-head
     /// posture and the published baseline. MEASUREMENT-ONLY knob: a run at
@@ -7373,7 +7444,29 @@ impl RunOptions {
             set_refine_gamma: 0.0,
             #[cfg(feature = "set_refine")]
             set_refine_tau: 0.0,
+            // Plan 015: the derived lane's arm is OFF by default (no
+            // recipes, the lane-default ledger path, no holdout declare).
+            derived_ab: None,
+            derived_ledger: None,
+            derived_new_holdout: false,
         }
+    }
+
+    /// This suite's derived arm (`--derived-ab`): the matching recipe row
+    /// + the ledger posture. None when the flag is off or no recipe row
+    ///   names this suite (the arm is silent for it — the other suites run
+    ///   unchanged).
+    pub fn derived_arm(&self, suite: &str) -> Option<derived_lane::DerivedArm<'_>> {
+        let file = self.derived_ab.as_ref()?;
+        let recipe = file.recipes.iter().find(|r| r.suite == suite)?;
+        Some(derived_lane::DerivedArm {
+            recipe,
+            ledger_path: self
+                .derived_ledger
+                .clone()
+                .unwrap_or_else(|| PathBuf::from(".benchmarks/derived_read_ledger.json")),
+            new_holdout: self.derived_new_holdout,
+        })
     }
 }
 

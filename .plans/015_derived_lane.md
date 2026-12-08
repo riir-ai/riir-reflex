@@ -1,6 +1,7 @@
 # 015 — derived lane: per-suite authored scoring machinery, leakage-gated
 
 **Status:** open — plan filed 2026-12-07 (verdict session ff6fb6f8 AGREE round 1, five write-time amendments folded); tasks below unchecked. Companion skill: `katgpt-rs/.agents/skills/derived-suite/SKILL.md` (the procedure this plan implements); governing doctrine `grammar-not-answers` (riir-reflex), tuning loop `calibration-gate` (katgpt-rs).
+**Claimed:** zed-housekeeping@amo, 1796770000, expires 2026-12-10T14:00:00Z
 
 ## Goal
 

@@ -1,0 +1,83 @@
+{
+  "format_version": 1,
+  "recipes": [
+    {
+      "suite": "banking77",
+      "base_lane": "modelless",
+      "features": [
+        {
+          "op": "tfidf",
+          "max_features": {
+            "value": 512,
+            "tag": { "kind": "cal-fit", "split": "banking77:cal-stratified-front" }
+          }
+        },
+        {
+          "op": "rr-fusion",
+          "k": { "value": 2, "tag": { "kind": "cite", "ref": "plan015-T7: smoke-proven fusion depth (ag_news +0.1125)" } }
+        }
+      ],
+      "rescoring": [
+        {
+          "op": "margin",
+          "weight": {
+            "value": 0.5,
+            "tag": { "kind": "cal-fit", "split": "banking77:cal-stratified-front" }
+          }
+        }
+      ]
+    },
+    {
+      "suite": "massive_intent_en",
+      "base_lane": "modelless",
+      "features": [
+        {
+          "op": "tfidf",
+          "max_features": {
+            "value": 1024,
+            "tag": { "kind": "cal-fit", "split": "massive_intent_en:cal-stratified-front" }
+          }
+        },
+        {
+          "op": "rr-fusion",
+          "k": { "value": 2, "tag": { "kind": "cite", "ref": "plan015-T7: smoke-proven fusion depth (ag_news +0.1125)" } }
+        }
+      ],
+      "rescoring": [
+        {
+          "op": "margin",
+          "weight": {
+            "value": 0.5,
+            "tag": { "kind": "cal-fit", "split": "massive_intent_en:cal-stratified-front" }
+          }
+        }
+      ]
+    },
+    {
+      "suite": "sst5",
+      "base_lane": "modelless",
+      "features": [
+        {
+          "op": "tfidf",
+          "max_features": {
+            "value": 256,
+            "tag": { "kind": "cal-fit", "split": "sst5:cal-stratified-front" }
+          }
+        },
+        {
+          "op": "rr-fusion",
+          "k": { "value": 2, "tag": { "kind": "cite", "ref": "plan015-T7: smoke-proven fusion depth (ag_news +0.1125)" } }
+        }
+      ],
+      "rescoring": [
+        {
+          "op": "margin",
+          "weight": {
+            "value": 0.5,
+            "tag": { "kind": "cal-fit", "split": "sst5:cal-stratified-front" }
+          }
+        }
+      ]
+    }
+  ]
+}

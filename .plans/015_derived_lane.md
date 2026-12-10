@@ -1,8 +1,8 @@
 # 015 — derived lane: per-suite authored scoring machinery, leakage-gated
 
-**Status:** open — plan filed 2026-12-07 (verdict session ff6fb6f8 AGREE round 1, five write-time amendments folded); Phase 0 + Phase 2 LANDED (T0–T6 done 2026-12-08, commits `411d28c` T0+T1 · `fb83e59` T2–T6); REMAINS: T7 pilot cells (quiet-box-gated — needs bench_preflight PASS + PROVENANCE; the pilot set massive_intent_en/banking77/sst5's derived reads are UNBURNED) · T8 the GOAT verdict · T4b the paraphrase echo arm (its generator is its own design task — TRAIN-POOL text only). Companion skill: `katgpt-rs/.agents/skills/derived-suite/SKILL.md` (the procedure this plan implements); governing doctrine `grammar-not-answers` (riir-reflex), tuning loop `calibration-gate` (katgpt-rs).
+**Status:** open — plan filed 2026-12-07 (verdict session ff6fb6f8 AGREE round 1, five write-time amendments folded); Phase 0 + Phase 2 LANDED (T0–T6 done 2026-12-08, commits `411d28c` T0+T1 · `fb83e59` T2–T6); **T7 + T8 DONE 2026-12-10** (bench 209 frozen reads on bmo + the GOAT-gate verdict — banking77 PASS +9.00 pp LB95 +0.0386, sst5 PASS-marginal +4.00 pp LB95 +0.0006, massive_intent_en typed shape-refusal before the read; verdict PASS-with-scope, seat PROVISIONAL pending T4b — record `.benchmarks/209_derived_pilot/RESULTS.md`); REMAINS: T4b the paraphrase echo arm (its generator is its own design task — TRAIN-POOL text only). Companion skill: `katgpt-rs/.agents/skills/derived-suite/SKILL.md` (the procedure this plan implements); governing doctrine `grammar-not-answers` (riir-reflex), tuning loop `calibration-gate` (katgpt-rs).
 **Lease closed:** zed-housekeeping@amo, 1796770000, expires 2026-12-10T14:00:00Z — expired unworked on T7 (holder absent from amo rig status, no lane commits since 7f42ea0a Dec 9); takeover zed-d7d88620@m3 2026-12-10T15:10Z under the expired-lease law.
-**Claimed:** zed-d7d88620@m3, 1796915431, expires 2026-12-12T15:10:31Z
+**Lease closed:** zed-d7d88620@m3, 1796915431, expires 2026-12-12T15:10:31Z — T7 + T8 executed and recorded same session; the lane remains open on T4b only (next lane claims fresh).
 
 ## Goal
 
@@ -196,15 +196,8 @@ extraction deferred per the plan's own deferral row), the runner arm in
 
 ## Phase 3 — pilot + verdict
 
-- [ ] T7 — pilot cells: `massive_intent_en` + `banking77` (strong composed incumbents — the
-      honest-bar test) + `sst5` (weak-modelless headroom test). Pre-registered bars: paired
-      LB95 > 0 AND echo survives both arms AND audit clean. An honest NEGATIVE is a valid
-      outcome — a flat read against a strong incumbent is a finding about the incumbent, not a
-      failure of the track; record it and stop.
-- [ ] T8 — verdict per the GOAT gate (G1 correctness, G2 harness runtime not serve latency,
-      G3 incumbent never demoted without a paired frozen-read win, G4 alloc census on the
-      interpreter); demote on falsifier; records in this file + the queue-snapshot row +
-      PASS-Redirect lines on the two cousin skills' notes if any.
+- [x] T7 — pilot cells: DONE 2026-12-10 (zed-d7d88620@m3, bench 209, bmo shared lane, launch-gate PROVENANCE `power=AC Power load=2.51 swap=21539.75M canary=skipped powermode=0(auto) ane=ok`, harness sha 3027e9e, canonical pool). banking77 **0.3940→0.4840 Δ+0.0900 LB95 +0.0386** (111 flips +78/−33, relabel-echo 0.720 vs 0.265 SURVIVED, audit clean, 465 terms/200 docs/0 fallbacks) — PASS. sst5 **0.2017→0.2417 Δ+0.0400 LB95 +0.0006** (114 flips +69/−45, echo 0.570 vs 0.290 SURVIVED, audit clean, 256 terms/200 docs/0 fallbacks) — PASS-marginal (the margin quoted, never a headline). massive_intent_en **typed refusal BEFORE the read** (`base score slot count 20 != label count 59` — per-question option spaces outside the v1 algebra's choice/score shape, the same class as its bm25-floor n/a) — shape-EXCLUDED, the read UNBURNED for a future v2 recipe. Floor rows beside: bm25 0.808/0.342 (`CorpusDefect` parity on both — the derived arm does NOT beat the corpus floor; composition-over-modelless only). The paraphrase-echo bar NOT executable (T4b open) — every echo number is the relabel arm only. Record: `.benchmarks/209_derived_pilot/RESULTS.md`.
+- [x] T8 — verdict per the GOAT gate: DONE 2026-12-10 (same session). G1 PASS (executable bars — relabel echo + audit + slice-integrity), G2 PASS (1.7–2.1 s/suite, incidental), G3 PASS (nothing demoted — the incumbent quoted in every row), G4 PASS (`tests/derived_g4_alloc_census.rs`: fit 188 allocs / score 19 allocs per call at fixture scale — DETERMINISTIC and NON-ACCUMULATING, the falsifiers did not fire; zero-alloc never the bar — the interpreter allocates by design, std+serde only). **Verdict: PASS with scope — the bench-209 recipes seat as the DEV-POSTURE derived arm, PROVISIONAL pending T4b; never a serve claim (that is the plan's separate owner-gated act); quoting a derived number as validated requires the T4b evidence.** No falsifier fired; no demotion.
 
 ## Deferred (explicit)
 

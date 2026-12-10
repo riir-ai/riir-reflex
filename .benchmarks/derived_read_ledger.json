@@ -1,0 +1,25 @@
+{
+  "format_version": 1,
+  "entries": [
+    {
+      "suite": "banking77",
+      "split_digest": "2960188761019cad494363859cf1b38e3a583fa81388efa3e0a75aba1950e38f",
+      "recipe_digest": "a15feb2df48f1c9760ef2f5b3162063797a0c0c385e0764ecbdf5640f902f9f6",
+      "stamped_at_unix": 1796915627,
+      "incumbent_acc": 0.394,
+      "derived_acc": 0.484,
+      "delta_acc": 0.08999999999999997,
+      "new_holdout": false
+    },
+    {
+      "suite": "sst5",
+      "split_digest": "b8bc29356eac414f64e245357ec5b4c4b78239abdd51c53cb7220987fcb04ef1",
+      "recipe_digest": "f3bec2cf885ba64acea7b2c09e6f299a8e562c46905a0f329234a905b689c00c",
+      "stamped_at_unix": 1796915633,
+      "incumbent_acc": 0.20166666666666666,
+      "derived_acc": 0.24166666666666667,
+      "delta_acc": 0.04000000000000001,
+      "new_holdout": false
+    }
+  ]
+}

@@ -95,3 +95,12 @@ proudly. **The shame is only ever in a number that lies, never in the knowing.**
 - Mining external code sources for rules/heuristics is the `distill` skill in
   `../riir-refine` (sibling). This skill is its benchmark-facing twin: how to
   MEET a benchmark honestly.
+
+## Executed instances
+
+- **The derived lane (plan 015, bench 209, 2026-12-10)** — the doctrine's first
+  authored-machinery instance: freeze → cal-only fit → relabel-echo → audit →
+  one frozen read → the honest verdict (two PASS cells, one typed shape refusal
+  BEFORE its read — no burn; the paraphrase-echo gap disclosed, seat provisional).
+  Record: `../riir-reflex/.benchmarks/209_derived_pilot/RESULTS.md`; the
+  procedure is the `derived-suite` skill (katgpt-rs).

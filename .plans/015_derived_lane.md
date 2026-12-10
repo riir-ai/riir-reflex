@@ -3,6 +3,7 @@
 **Status:** open — plan filed 2026-12-07 (verdict session ff6fb6f8 AGREE round 1, five write-time amendments folded); Phase 0 + Phase 2 LANDED (T0–T6 done 2026-12-08, commits `411d28c` T0+T1 · `fb83e59` T2–T6); **T7 + T8 DONE 2026-12-10** (bench 209 frozen reads on bmo + the GOAT-gate verdict — banking77 PASS +9.00 pp LB95 +0.0386, sst5 PASS-marginal +4.00 pp LB95 +0.0006, massive_intent_en typed shape-refusal before the read; verdict PASS-with-scope, seat PROVISIONAL pending T4b — record `.benchmarks/209_derived_pilot/RESULTS.md`); REMAINS: T4b the paraphrase echo arm (its generator is its own design task — TRAIN-POOL text only). Companion skill: `katgpt-rs/.agents/skills/derived-suite/SKILL.md` (the procedure this plan implements); governing doctrine `grammar-not-answers` (riir-reflex), tuning loop `calibration-gate` (katgpt-rs).
 **Lease closed:** zed-housekeeping@amo, 1796770000, expires 2026-12-10T14:00:00Z — expired unworked on T7 (holder absent from amo rig status, no lane commits since 7f42ea0a Dec 9); takeover zed-d7d88620@m3 2026-12-10T15:10Z under the expired-lease law.
 **Lease closed:** zed-d7d88620@m3, 1796915431, expires 2026-12-12T15:10:31Z — T7 + T8 executed and recorded same session; the lane remains open on T4b only (next lane claims fresh).
+**Claimed:** zed-d7d88620@m3, 1796918458, expires 2026-12-12T16:00:58Z
 
 ## Goal
 

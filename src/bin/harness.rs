@@ -436,6 +436,11 @@ fn harness_main() {
     // (exclusive early-exit mode; witness RED refuses the run).
     let mut routing_state_probe = false;
     let mut routing_state_probe_max_cases = 0usize;
+    // Plan 015 T4b — the derived lane's echo PROBE (cal-side, report-only;
+    // the recipe file comes from the same --derived-ab posture the gate
+    // reads).
+    let mut derived_echo_probe = false;
+    let mut derived_ab_path = String::new();
     // Issue 093 — the CorpusDistanceGate drift diagnostic (exclusive
     // early-exit mode; REPORT-ONLY — the issue's own no-lever-without-a-
     // measured-curve law).
@@ -728,6 +733,7 @@ fn harness_main() {
                 let file = riir_reflex::harness::derived_recipe::RecipeFile::parse(&src)
                     .unwrap_or_else(|e| die(&format!("--derived-ab: {e}")));
                 opts.derived_ab = Some(file);
+                derived_ab_path = path;
             }
             "--derived-ledger" => {
                 i += 1;
@@ -911,6 +917,10 @@ fn harness_main() {
             // Issue 107 — the routing-state probe + pinned-path replay PoC
             // (exclusive early-exit mode; REPORT + GATE on the witnesses).
             "--routing-state-probe" => routing_state_probe = true,
+            // Plan 015 T4b — the derived lane's echo PROBE (exclusive
+            // early-exit mode; report-only, cal-side, no ledger). Needs
+            // --derived-ab <file> for the recipe source of record.
+            "--derived-echo-probe" => derived_echo_probe = true,
             "--routing-state-probe-max-cases" => {
                 i += 1;
                 routing_state_probe_max_cases = args
@@ -1847,6 +1857,57 @@ fn harness_main() {
         println!(
             "harness --router-stats: DONE — {} suite(s), 0 RED; wrote {} + {}",
             out.suites.len(),
+            json_path.display(),
+            md_path.display()
+        );
+        return;
+    }
+    // Plan 015 T4b — the derived lane's echo probe: exclusive early-exit
+    // mode, REPORT-ONLY (cal-side; a fires row is the finding, never a
+    // run failure — the gate in --derived-ab is the refusal authority).
+    if derived_echo_probe {
+        let file = match opts.derived_ab.as_ref() {
+            Some(f) => f.clone(),
+            None => die(
+                "--derived-echo-probe needs the recipe file: pass --derived-ab <recipes.json> \
+                 (the same file the gate reads — one recipe source of record)",
+            ),
+        };
+        if derived_ab_path.is_empty() {
+            die(
+                "--derived-echo-probe: the recipe path string is missing — internal arg \
+                 wiring bug",
+            )
+        }
+        println!(
+            "harness --derived-echo-probe: datasets {} · suites {:?} · recipes {} · \
+             lane: cal-side echo probe (plan 015 T4b — no test read, no ledger)",
+            opts.datasets_dir.display(),
+            opts.suites,
+            derived_ab_path,
+        );
+        let out = match runner::run_derived_echo_probe(&opts, &file, &derived_ab_path) {
+            Ok(r) => r,
+            Err(e) => die(&e),
+        };
+        if let Err(e) = std::fs::create_dir_all(&out_dir) {
+            die(&format!("create {}: {e}", out_dir.display()));
+        }
+        let json_path = out_dir.join("derived_echo_probe.json");
+        let md_path = out_dir.join("DERIVED_ECHO_PROBE.md");
+        let json = serde_json::to_string_pretty(&out).expect("derived echo probe serialize");
+        let md = runner::render_derived_echo_probe_markdown(&out);
+        if let Err(e) = std::fs::write(&json_path, json) {
+            die(&format!("write {}: {e}", json_path.display()));
+        }
+        if let Err(e) = std::fs::write(&md_path, &md) {
+            die(&format!("write {}: {e}", md_path.display()));
+        }
+        print!("{md}");
+        println!(
+            "harness --derived-echo-probe: DONE — {} suite(s), {} skipped; wrote {} + {}",
+            out.suites.len(),
+            out.skipped.len(),
             json_path.display(),
             md_path.display()
         );

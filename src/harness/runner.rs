@@ -288,6 +288,15 @@ pub use bm25_lane::Bm25FloorReport;
 // (`--derived-ab`), the relabel echo gate, and the durable frozen-read ledger.
 pub mod derived_lane;
 
+// Plan 015 T4b — the derived lane's echo PROBE (cal-side, report-only):
+// both echo arms as DATA for already-frozen suites (no test read, no
+// ledger); the gate in derived_lane stays the refusal authority.
+mod derived_echo_probe;
+pub use derived_echo_probe::{
+    DEFAULT_DERIVED_ECHO_PROBE_SUITES, DerivedEchoProbeOutput, render_derived_echo_probe_markdown,
+    run_derived_echo_probe,
+};
+
 // Issue 121 B1/B2 — the per-row flip census (report-only exclusive mode).
 mod row_flip;
 pub use row_flip::{

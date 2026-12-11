@@ -683,3 +683,16 @@ above is the verdict, and the retraction is recorded in Bench 001.)
 - All site copy, benchmarks, and code are original. The arena SHAPE
   (playground + measured benchmark + agent-skill download) is an
   unprotectable concept; nothing else is replicated.
+
+## Citation
+
+If you use riir-reflex in your work, cite it:
+
+```bibtex
+@misc{riir-reflex-2026,
+    author={RIIR AI},
+    title={{riir-reflex}},
+    year={2026},
+    howpublished={\url{https://github.com/riir-ai/riir-reflex}},
+}
+```

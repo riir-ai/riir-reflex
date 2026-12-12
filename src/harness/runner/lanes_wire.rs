@@ -1675,6 +1675,70 @@ pub(super) fn run_clef_lane(
         }
     }
 
+    // The clef-2 DOLLAR ceiling (issue 138 T3; rethink `.benchmarks/117`
+    // §2 pins $10 absolute): the pre-flight census projects spend from
+    // the SAME bodies the run would send, BEFORE the first measured
+    // call, and refuses above the ceiling. `CLEF_ALLOW_UNCAPPED`
+    // deliberately does NOT bypass this check — it is the old lane's
+    // case-cap escape, never this lane's. The estimator is body-bytes/4
+    // (no tokenizer in a std-only lane) and the projection includes the
+    // fixed probes + the determinism reruns, never just the measured
+    // rows. The measured `usage.input_tokens` refine the record after
+    // the fact (the lane's batch pin); the ceiling itself is a
+    // pre-flight law. Clef/clef-flash keep the case-cap law above —
+    // their pricing regime predates this lane's pin.
+    let pin_summary = match lane.http_lane() {
+        Some(lane) => {
+            let clef2 = lane.is_clef2();
+            // Census calls = warmup + handshake + measured + determinism
+            // reruns (2 per the first 10 cases). Mean body bytes over the
+            // measured cases.
+            let reruns = cases.len().min(10) * 2;
+            let calls = cases.len() + reruns + 2;
+            let mut total_bytes = 0usize;
+            let mut census_err = None;
+            for c in cases {
+                match crate::lanes::clef::build_body_for(c, lane.model()) {
+                    Ok(b) => total_bytes += b.to_string().len(),
+                    Err(e) => {
+                        census_err = Some(e);
+                        break;
+                    }
+                }
+            }
+            if let Some(e) = census_err {
+                return Err(format!("clef census: {e}"));
+            }
+            let mean = if cases.is_empty() {
+                0.0
+            } else {
+                total_bytes as f64 / cases.len() as f64
+            };
+            let projected = crate::lanes::clef::project_spend_usd(mean, calls);
+            let ceiling = std::env::var(crate::lanes::clef::CEILING_ENV)
+                .ok()
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(crate::lanes::clef::DEFAULT_CEILING_USD);
+            eprintln!(
+                "    [clef{}] census: {calls} call(s), mean body {mean:.0} B \
+                 (est {} tok/call) -> projected ${projected:.4} vs ${ceiling:.2} ceiling",
+                if clef2 { "-2" } else { "" },
+                (mean / crate::lanes::clef::ESTIMATE_BYTES_PER_INPUT_TOKEN) as u64,
+            );
+            if clef2 && projected > ceiling {
+                return Err(format!(
+                    "refusing: projected spend ${projected:.4} exceeds the {CEIL}={ceiling:.2} \
+                     ceiling (issue 138 T3; rethink bench 117 §2 pins $10 absolute) — shrink \
+                     the case cap, split the run, or the operator raises {CEIL}; \
+                     CLEF_ALLOW_UNCAPPED never bypasses this check",
+                    CEIL = crate::lanes::clef::CEILING_ENV,
+                ));
+            }
+            lane.batch_pin_summary()
+        }
+        None => None,
+    };
+
     let mut probs: Vec<Vec<Vec<f64>>> = Vec::with_capacity(cases.len());
     let mut picks: Vec<Vec<usize>> = Vec::with_capacity(cases.len());
     let mut confs: Vec<Vec<f64>> = Vec::with_capacity(cases.len());
@@ -1718,6 +1782,14 @@ pub(super) fn run_clef_lane(
         picks.push(cpicks);
         confs.push(cconfs);
     }
+
+    // The batch pin folds into the provenance (issue 138 T1/T8: the
+    // response-DATE bracket + the measured token census ride the record
+    // string, which the results.json + TABLES render verbatim).
+    let model = match pin_summary {
+        Some(pin) => format!("{model} [{pin}]"),
+        None => model,
+    };
 
     Ok(assemble_laya_lane_result(
         "clef",

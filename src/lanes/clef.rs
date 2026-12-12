@@ -46,10 +46,16 @@
 //!   when set, `CLEF_ACCOUNT_ID` is not required;
 //! * `CLEF_API_TOKEN` — bearer, attached when set (the forwarder may
 //!   inject it instead);
-//! * `CLEF_MODEL` — `clef` (default) | `clef-flash`; provenance stamp;
+//! * `CLEF_MODEL` — `clef` (default) | `clef-flash` | `clef-2` (issue
+//!   138 T1), or a full model id (contains `/`, verbatim); provenance
+//!   stamp + the account-path model-id mapping;
 //! * `CLEF_TIMEOUT_MS` — default 120000;
 //! * `CLEF_SMOKE_MAX_CASES` — spend ceiling, default 50 cases (pricing is
-//!   undisclosed; a larger run refuses unless `CLEF_ALLOW_UNCAPPED=1`).
+//!   undisclosed; a larger run refuses unless `CLEF_ALLOW_UNCAPPED=1`);
+//! * `CLEF2_SPEND_CEILING_USD` — the clef-2 lane's own DOLLAR ceiling
+//!   (issue 138 T3; default 10.0, rethink `.benchmarks/117` §2): the
+//!   pre-flight census × pricing refuses above it and
+//!   `CLEF_ALLOW_UNCAPPED` never bypasses it.
 //!
 //! Missing creds (neither `CLEF_ACCOUNT_ID` nor `CLEF_RUN_PATH`) refuse at
 //! lane construction — the loud refusal is itself the no-creds gate
@@ -73,17 +79,73 @@ pub const ACCOUNT_ENV: &str = "CLEF_ACCOUNT_ID";
 pub const RUN_PATH_ENV: &str = "CLEF_RUN_PATH";
 /// The bearer token (attached when set; the forwarder may inject it).
 pub const TOKEN_ENV: &str = "CLEF_API_TOKEN";
-/// Model selector: `clef` | `clef-flash`.
+/// Model selector: `clef` (default) | `clef-flash` | `clef-2` — or a
+/// full Workers-AI model id (anything already carrying `/`, passed
+/// through verbatim for operator alias routes). Issue 138 T1: `clef-2`
+/// joins the set (`@cf/cloudflare/clef-2`); the run-record pin rides the
+/// envelope + the response-DATE batch pin (the hosted-model
+/// silent-change pin, issue 138 T1).
 pub const MODEL_ENV: &str = "CLEF_MODEL";
 pub const DEFAULT_MODEL: &str = "clef";
+
+/// The closed selector set (issue 138 T1) with the full Workers-AI model
+/// id each bare selector maps to in the account-path posture. A value
+/// already carrying `/` passes through verbatim (operator alias).
+fn workers_ai_model_id(selector: &str) -> Result<String, String> {
+    if selector.contains('/') {
+        return Ok(selector.to_string());
+    }
+    match selector {
+        "clef" => Ok("@cf/cloudflare/clef".into()),
+        "clef-flash" => Ok("@cf/cloudflare/clef-flash".into()),
+        "clef-2" => Ok("@cf/cloudflare/clef-2".into()),
+        other => Err(format!(
+            "refusing: {MODEL_ENV}={other:?} is not in the selector set \
+             (clef | clef-flash | clef-2, or a full model id containing '/') — \
+             issue 138 T1; an unknown name would 404 at the route, never guess"
+        )),
+    }
+}
+
+/// Whether the selector names the clef-2 lane — the arm whose schema
+/// documents the `model` selector param (pattern `^\s*clef-2\s*$`) and
+/// whose own spend ceiling applies (issue 138 T3; `CLEF_ALLOW_UNCAPPED`
+/// never bypasses it).
+fn is_clef2(selector: &str) -> bool {
+    selector.trim() == "clef-2"
+}
 /// Per-request timeout, milliseconds.
 pub const TIMEOUT_ENV: &str = "CLEF_TIMEOUT_MS";
 pub const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 /// The spend ceiling (cases per suite), plan 011 A6.
 pub const MAX_CASES_ENV: &str = "CLEF_SMOKE_MAX_CASES";
 pub const DEFAULT_MAX_CASES: usize = 50;
-/// The explicit uncapped override (`=1`).
+/// The explicit uncapped override (`=1`) — the OLD lane's case-cap
+/// escape. The clef-2 spend ceiling (issue 138 T3) deliberately does NOT
+/// consult it.
 pub const UNCAPPED_ENV: &str = "CLEF_ALLOW_UNCAPPED";
+
+/// The clef-2 spend ceiling in DOLLARS (issue 138 T3; rethink
+/// `.benchmarks/117` §2 pins $10 absolute): projected spend from the
+/// pre-flight token census must clear it before the first hosted call.
+pub const CEILING_ENV: &str = "CLEF2_SPEND_CEILING_USD";
+pub const DEFAULT_CEILING_USD: f64 = 10.0;
+/// clef-2 pricing (rethink `.research/031`, verbatim billing copy):
+/// $0.24 per M input tokens, no output charge.
+pub const PRICE_USD_PER_M_INPUT_TOKENS: f64 = 0.24;
+/// The census estimator: request-body bytes per input token, pre-first-
+/// call (no tokenizer in a std-only lane). Disclosed as an ESTIMATE —
+/// the measured `usage.input_tokens` refines it from the first response.
+pub const ESTIMATE_BYTES_PER_INPUT_TOKEN: f64 = 4.0;
+
+/// The pre-flight spend projection (issue 138 T3): `mean_body_bytes` per
+/// call, `calls` calls, the census estimator, clef-2 pricing. Pure —
+/// the caller computes the census over the planned cases (body bytes
+/// via [`build_body_for`], same bodies the run would send).
+pub fn project_spend_usd(mean_body_bytes: f64, calls: usize) -> f64 {
+    let tokens = mean_body_bytes / ESTIMATE_BYTES_PER_INPUT_TOKEN;
+    tokens / 1_000_000.0 * PRICE_USD_PER_M_INPUT_TOKENS * calls as f64
+}
 
 /// The per-question answer triple every comparison lane feeds the metrics
 /// tail: `(probabilities in OUR option order, picked index, confidence)`.
@@ -91,7 +153,9 @@ pub type AnswerTriple = (Vec<f64>, usize, f64);
 
 /// The lane: a thin plaintext-HTTP/1.1 client to the loopback forwarder
 /// in front of the hosted Workers AI route. std-only (zero new deps).
-#[derive(Debug, Clone)]
+/// Not `Clone` — the per-batch pin (issue 138 T1/T3) is instance state:
+/// one constructed lane per run, one pin per batch.
+#[derive(Debug)]
 pub struct ClefLane {
     host: String,
     port: u16,
@@ -99,6 +163,57 @@ pub struct ClefLane {
     run_path: String,
     model: String,
     timeout: Duration,
+    /// The per-batch pin (issue 138 T1/T3): response DATE first/last (the
+    /// hosted-model silent-change pin) + measured input tokens from the
+    /// envelope's `usage` + the first envelope model (a mid-run swap is a
+    /// LOUD error, never a silently mixed batch). `Mutex` keeps `decide`
+    /// callable on `&self` as the runner loop does.
+    batch: std::sync::Mutex<BatchPin>,
+}
+
+/// The per-batch observability pin. `Date` header granularity is seconds;
+/// first/last brackets the batch (a model swap between the brackets is
+/// what the envelope-model tripwire below catches).
+#[derive(Debug, Default, Clone)]
+struct BatchPin {
+    first_date: Option<String>,
+    last_date: Option<String>,
+    first_envelope_model: Option<String>,
+    input_tokens_total: u64,
+    usage_calls: usize,
+}
+
+impl BatchPin {
+    /// The compact record string: response-date bracket + measured token
+    /// census. `None` when the batch captured nothing (no call served a
+    /// Date header — e.g. a stubbed posture that strips headers).
+    fn summary(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        match (&self.first_date, &self.last_date) {
+            (Some(first), Some(last)) => {
+                if first == last {
+                    parts.push(format!("response-date {first}"));
+                } else {
+                    parts.push(format!("response-date first={first} last={last}"));
+                }
+            }
+            (Some(d), None) | (None, Some(d)) => {
+                parts.push(format!("response-date {d}"));
+            }
+            (None, None) => {}
+        }
+        if self.usage_calls > 0 {
+            parts.push(format!(
+                "measured input_tokens={} over {} call(s)",
+                self.input_tokens_total, self.usage_calls
+            ));
+        }
+        if parts.is_empty() {
+            None
+        } else {
+            Some(parts.join("; "))
+        }
+    }
 }
 
 impl ClefLane {
@@ -107,14 +222,14 @@ impl ClefLane {
     /// the no-creds gate.
     pub fn from_env() -> Result<Self, String> {
         let url = std::env::var(SERVE_URL_ENV).unwrap_or_else(|_| DEFAULT_SERVE_URL.into());
+        let model = std::env::var(MODEL_ENV)
+            .ok()
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| DEFAULT_MODEL.into());
         let run_path = match std::env::var(RUN_PATH_ENV).ok().filter(|p| !p.is_empty()) {
             Some(p) => p,
             None => {
                 let account = std::env::var(ACCOUNT_ENV).ok().filter(|a| !a.is_empty());
-                let model = std::env::var(MODEL_ENV)
-                    .ok()
-                    .filter(|m| !m.is_empty())
-                    .unwrap_or_else(|| DEFAULT_MODEL.into());
                 let Some(account) = account else {
                     return Err(format!(
                         "refusing: neither {ACCOUNT_ENV} nor {RUN_PATH_ENV} is set — the \
@@ -125,7 +240,13 @@ impl ClefLane {
                          ({DEFAULT_SERVE_URL}).",
                     ));
                 };
-                format!("/client/v4/accounts/{account}/ai/run/{model}")
+                // The account posture carries the FULL Workers-AI model id
+                // (the vendor REST route) — bare selectors map through the
+                // closed set, unknown names refuse (issue 138 T1).
+                format!(
+                    "/client/v4/accounts/{account}/ai/run/{}",
+                    workers_ai_model_id(&model)?
+                )
             }
         };
         let (host, port) = Self::parse_url(&url)?;
@@ -140,12 +261,35 @@ impl ClefLane {
             port,
             token: std::env::var(TOKEN_ENV).ok().filter(|t| !t.is_empty()),
             run_path,
-            model: std::env::var(MODEL_ENV)
-                .ok()
-                .filter(|m| !m.is_empty())
-                .unwrap_or_else(|| DEFAULT_MODEL.into()),
+            model,
             timeout,
+            batch: std::sync::Mutex::new(BatchPin::default()),
         })
+    }
+
+    /// The selector as configured (`clef` | `clef-flash` | `clef-2` | a
+    /// full model id) — the census/ceiling gating reads it.
+    pub fn model(&self) -> &str {
+        &self.model
+    }
+
+    /// Whether this lane names the clef-2 arm (its ceiling + body field
+    /// apply; issue 138 T1/T3).
+    pub fn is_clef2(&self) -> bool {
+        is_clef2(&self.model)
+    }
+
+    /// The compact per-batch pin for the run record (issue 138 T1/T8:
+    /// response DATE + measured token census). `None` = nothing captured.
+    pub fn batch_pin_summary(&self) -> Option<String> {
+        self.batch.lock().ok()?.summary()
+    }
+
+    /// Measured input tokens across the batch (the envelope's `usage`),
+    /// when the served posture reports them — the census refinement.
+    pub fn measured_input_tokens(&self) -> Option<u64> {
+        let b = self.batch.lock().ok()?;
+        (b.usage_calls > 0).then_some(b.input_tokens_total)
     }
 
     /// Parse an `http://host[:port]` base URL (the forwarder binds
@@ -187,14 +331,22 @@ impl ClefLane {
         };
         let raw = self.decide_raw(&probe)?;
         let model = envelope_model(&raw).unwrap_or_else(|| format!("{}@workers-ai", self.model));
+        // The batch pin's first leg lands with the handshake; the date
+        // rides the provenance (issue 138 T1: the batch header carries
+        // `clef-2 @ <date>`).
+        let date = self.batch.lock().ok().and_then(|b| b.first_date.clone());
+        let provenance = match date {
+            Some(d) => format!("{model} @ {d}"),
+            None => model,
+        };
         let posture = format!(
             "loopback serving {}:{} -> {} \
              (the client round-trip includes the loopback hop; operator rig per plan \
              011 A0: the TLS-terminating forwarder in front of Workers AI, or a local \
              serve — the envelope's model field carries the serving provenance)",
-            self.host, self.port, model
+            self.host, self.port, provenance
         );
-        Ok((model, posture))
+        Ok((provenance, posture))
     }
 
     /// One decision round: build the Jev-shaped body for `case`, POST it,
@@ -213,14 +365,58 @@ impl ClefLane {
         let parsed: Value =
             serde_json::from_str(&raw).map_err(|e| format!("clef response ({}): {e}", case.id))?;
         let result = unwrap_envelope(&parsed)?;
+        self.observe_batch(case, result)?;
         let answers = map_answers(case, result)?;
         Ok((answers, client_ms, None))
+    }
+
+    /// The per-batch observability fold (issue 138 T1/T3): the envelope's
+    /// model identity must be stable across the batch (a mid-run swap is
+    /// a LOUD error — the silent-change pin), and a `usage.input_tokens`
+    /// figure accumulates the measured census. Absent fields are fine
+    /// (a serving posture may carry neither) — only a CONTRADICTION
+    /// refuses.
+    fn observe_batch(&self, case: &SuiteCase, result: &Value) -> Result<(), String> {
+        let envelope_model = result
+            .get("model")
+            .and_then(Value::as_str)
+            .filter(|m| !m.is_empty())
+            .map(str::to_string);
+        let input_tokens = result
+            .pointer("/usage/input_tokens")
+            .and_then(Value::as_u64);
+        let mut batch = self.batch.lock().map_err(|_| {
+            format!(
+                "clef batch pin poisoned after a panicked call (case {}) — the batch is \
+                 not trustworthy for a spend-capped run; re-run",
+                case.id
+            )
+        })?;
+        if let Some(m) = &envelope_model {
+            match &batch.first_envelope_model {
+                None => batch.first_envelope_model = Some(m.clone()),
+                Some(first) if first != m => {
+                    return Err(format!(
+                        "refusing: the envelope model changed mid-batch ({first} -> {m} at case \
+                         {}) — the hosted-model silent-change pin (issue 138 T1) treats a \
+                         swap as a loud lane error, never a silently mixed batch",
+                        case.id
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+        if let Some(t) = input_tokens {
+            batch.input_tokens_total += t;
+            batch.usage_calls += 1;
+        }
+        Ok(())
     }
 
     /// The raw reply body for one case (the determinism check's
     /// byte-compare input — the agentjev lane's raw-line law).
     pub fn decide_raw(&self, case: &SuiteCase) -> Result<String, String> {
-        let body = build_body(case)?.to_string();
+        let body = build_body_for(case, &self.model)?.to_string();
         let (status, _headers, raw) = self
             .post(&body)
             .map_err(|e| format!("clef round trip ({}): {e}", case.id))?;
@@ -244,7 +440,7 @@ impl ClefLane {
             .as_deref()
             .map(|a| vec![("Authorization", a)])
             .unwrap_or_default();
-        http_mini::request(
+        let reply = http_mini::request(
             &self.host,
             self.port,
             "POST",
@@ -260,7 +456,21 @@ impl ClefLane {
                  forwarder is operator-run, outside this repo"
             ),
             other => other.to_string(),
-        })
+        })?;
+        // The response-DATE batch pin (issue 138 T1): the served header,
+        // verbatim, first/last across the batch — the hosted-model
+        // silent-change pin. Absent header = absent pin leg (a stripping
+        // stub posture), never a fabricated date.
+        if let Ok(mut batch) = self.batch.lock() {
+            let date = reply.1.get("date").cloned();
+            if batch.first_date.is_none() {
+                batch.first_date = date.clone();
+            }
+            if date.is_some() {
+                batch.last_date = date;
+            }
+        }
+        Ok(reply)
     }
 }
 
@@ -273,14 +483,28 @@ impl ClefLane {
 /// criteria prose crosses); choice renders `criteria` as the options map
 /// (key = description, description-or-key); score renders the levels list.
 pub fn build_body(case: &SuiteCase) -> Result<Value, String> {
+    build_body_for(case, DEFAULT_MODEL)
+}
+
+/// The selector-aware body builder: identical to [`build_body`] except
+/// that the clef-2 selector adds the vendor schema's documented `model`
+/// selector param (`"clef-2"`, pattern `^\s*clef-2\s*$` — issue 138 T1;
+/// the schema-derived REQUIRED field, runtime-confirmed by the T2
+/// fixture / first real call). The clef/clef-flash bodies stay
+/// byte-identical to the bench-067/113/119 measured history — no field.
+pub fn build_body_for(case: &SuiteCase, model: &str) -> Result<Value, String> {
     let mut questions = Vec::with_capacity(case.questions.len());
     for q in &case.questions {
         questions.push(build_question(q)?);
     }
-    Ok(json!({
+    let mut body = json!({
         "state": case.state,
         "questions": questions,
-    }))
+    });
+    if is_clef2(model) {
+        body["model"] = json!("clef-2");
+    }
+    Ok(body)
 }
 
 fn build_question(q: &SuiteQuestion) -> Result<Value, String> {
@@ -528,6 +752,17 @@ impl ClefArm {
         return matches!(self, ClefArm::LocalAne(_));
         #[cfg(not(all(feature = "clef-ane", target_os = "macos")))]
         return false;
+    }
+
+    /// The HTTP lane behind the arm, when it IS the HTTP arm — the
+    /// census/ceiling/batch-pin plumbing (issue 138 T1/T3) is an
+    /// HTTP-arm concern; the local arm carries none of it.
+    pub fn http_lane(&self) -> Option<&ClefLane> {
+        match self {
+            ClefArm::Http(lane) => Some(lane),
+            #[cfg(all(feature = "clef-ane", target_os = "macos"))]
+            ClefArm::LocalAne(_) => None,
+        }
     }
 
     /// The env selector: `CLEF_LOCAL=1` takes the local arm (refusing
@@ -965,4 +1200,130 @@ mod tests {
 
     // (The chunked/plain parser golden that lived here moved to
     // `http_mini` with the Issue 068 extraction.)
+
+    // ── issue 138 T1: the selector set + the clef-2 body field ─────────
+
+    #[test]
+    fn selector_set_maps_full_model_ids() {
+        assert_eq!(workers_ai_model_id("clef").unwrap(), "@cf/cloudflare/clef");
+        assert_eq!(
+            workers_ai_model_id("clef-flash").unwrap(),
+            "@cf/cloudflare/clef-flash"
+        );
+        assert_eq!(
+            workers_ai_model_id("clef-2").unwrap(),
+            "@cf/cloudflare/clef-2"
+        );
+        // A full id (or any operator alias carrying '/') passes through.
+        assert_eq!(
+            workers_ai_model_id("@cf/cloudflare/clef-2").unwrap(),
+            "@cf/cloudflare/clef-2"
+        );
+        assert_eq!(workers_ai_model_id("my/alias").unwrap(), "my/alias");
+    }
+
+    #[test]
+    fn unknown_selector_refuses_never_guesses() {
+        let e = workers_ai_model_id("clef-3").unwrap_err();
+        assert!(e.contains("selector set"), "names the set: {e}");
+        assert!(e.contains("138"), "cites the issue: {e}");
+    }
+
+    #[test]
+    fn clef2_body_carries_the_model_selector_field() {
+        let c = case(json!("s"), vec![("q0", QKind::Noul, "d?", Value::Null)]);
+        let body = build_body_for(&c, "clef-2").unwrap();
+        assert_eq!(body["model"], json!("clef-2"));
+        // The clef/clef-flash bodies stay byte-identical to the measured
+        // bench-067/113/119 history — NO model field.
+        let clef_body = build_body_for(&c, "clef").unwrap();
+        assert!(clef_body.get("model").is_none());
+        let flash_body = build_body_for(&c, "clef-flash").unwrap();
+        assert!(flash_body.get("model").is_none());
+        // The legacy wrapper keeps the default shape.
+        assert!(build_body(&c).unwrap().get("model").is_none());
+    }
+
+    #[test]
+    fn is_clef2_matches_the_selector_not_the_full_id() {
+        assert!(is_clef2("clef-2"));
+        assert!(is_clef2("  clef-2 ")); // the vendor pattern trims
+        assert!(!is_clef2("@cf/cloudflare/clef-2")); // full id = alias route
+        assert!(!is_clef2("clef"));
+        assert!(!is_clef2("clef-flash"));
+    }
+
+    // ── issue 138 T3: the census projection + the batch pin ────────────
+
+    #[test]
+    fn spend_projection_math_is_exact() {
+        // 400_000 mean bytes/call = 100_000 tokens = $0.024/call at $0.24/M.
+        let per_call = project_spend_usd(400_000.0, 1);
+        assert!((per_call - 0.024).abs() < 1e-12);
+        // 100 calls of that = $2.40 — under the $10 ceiling.
+        assert!((project_spend_usd(400_000.0, 100) - 2.4).abs() < 1e-9);
+        // The ceiling trip at ~417 calls.
+        assert!(project_spend_usd(400_000.0, 500) > crate::lanes::clef::DEFAULT_CEILING_USD);
+    }
+
+    fn lane_with_model(model: &str) -> ClefLane {
+        ClefLane {
+            host: "127.0.0.1".into(),
+            port: 8791,
+            token: None,
+            run_path: "/v1/clef-lane".into(),
+            model: model.into(),
+            timeout: Duration::from_secs(1),
+            batch: std::sync::Mutex::new(BatchPin::default()),
+        }
+    }
+
+    #[test]
+    fn batch_pin_summary_brackets_dates_and_tokens() {
+        let mut b = BatchPin::default();
+        assert!(b.summary().is_none());
+        b.first_date = Some("Fri, 12 Dec 2026 09:00:00 GMT".into());
+        assert_eq!(
+            b.summary().unwrap(),
+            "response-date Fri, 12 Dec 2026 09:00:00 GMT"
+        );
+        b.last_date = Some("Fri, 12 Dec 2026 09:05:00 GMT".into());
+        assert_eq!(
+            b.summary().unwrap(),
+            "response-date first=Fri, 12 Dec 2026 09:00:00 GMT \
+             last=Fri, 12 Dec 2026 09:05:00 GMT"
+        );
+        b.input_tokens_total = 1234;
+        b.usage_calls = 5;
+        let s = b.summary().unwrap();
+        assert!(s.contains("input_tokens=1234 over 5 call(s)"), "{s}");
+    }
+
+    #[test]
+    fn envelope_model_swap_is_a_loud_mid_batch_error() {
+        let lane = lane_with_model("clef-2");
+        let r1 = json!({"model": "clef-2", "usage": {"input_tokens": 100}});
+        lane.observe_batch(&case(json!("s"), vec![]), &r1).unwrap();
+        assert_eq!(lane.measured_input_tokens(), Some(100));
+        // Same model again: fine, tokens accumulate.
+        let r2 = json!({"model": "clef-2", "usage": {"input_tokens": 50}});
+        lane.observe_batch(&case(json!("s"), vec![]), &r2).unwrap();
+        assert_eq!(lane.measured_input_tokens(), Some(150));
+        // A DIFFERENT model mid-batch: the loud silent-change refusal.
+        let r3 = json!({"model": "clef-3-quiet-swap", "usage": {"input_tokens": 1}});
+        let e = lane
+            .observe_batch(&case(json!("s"), vec![]), &r3)
+            .unwrap_err();
+        assert!(e.contains("changed mid-batch"), "{e}");
+        assert!(e.contains("clef-2"), "names the first model: {e}");
+    }
+
+    #[test]
+    fn absent_envelope_fields_are_never_a_contradiction() {
+        let lane = lane_with_model("clef");
+        let r = json!({"results": []});
+        lane.observe_batch(&case(json!("s"), vec![]), &r).unwrap();
+        assert_eq!(lane.measured_input_tokens(), None);
+        assert!(lane.batch_pin_summary().is_none());
+    }
 }

@@ -104,7 +104,10 @@
 //! construction; the spend ceiling `CLEF_SMOKE_MAX_CASES` (default 50
 //! cases; `CLEF_ALLOW_UNCAPPED=1` overrides) bounds undisclosed pricing.
 //! Other env: `CLEF_API_TOKEN` (bearer; the forwarder may inject),
-//! `CLEF_MODEL` (`clef` default | `clef-flash`), `CLEF_TIMEOUT_MS`.
+//! `CLEF_MODEL` (`clef` default | `clef-flash` | `clef-2`, or a full
+//! model id; issue 138 T1), `CLEF_TIMEOUT_MS`, the case cap
+//! `CLEF_SMOKE_MAX_CASES`, and the clef-2 dollar ceiling
+//! `CLEF2_SPEND_CEILING_USD` (issue 138 T3).
 //! `--clef-local` runs the SAME lane's LOCAL in-process arm (plan 619
 //! T3.1) instead: clef-text-0.6b on the Apple Neural Engine through the
 //! `riir-infer-clef` substrate (feature `clef-ane`, macOS; parity

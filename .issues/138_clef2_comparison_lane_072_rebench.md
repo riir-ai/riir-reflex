@@ -1,6 +1,7 @@
 # Issue 138 — clef-2 comparison lane: the 072 re-bench harness (T2b/T3 execution arm)
 
-> **Status:** OPEN — filed 2026-12-12 from riir-rethink `.issues/072` (the clef-2 rival re-bench lane; reflex owns the harness file — this issue is that file's work order, never edited from rethink). T1/T1b/T2a are DONE rethink-side (`.research/031`: hosted-lane ToS verdict PERMITTED; sample + spend ceiling pre-registered in rethink `.benchmarks/117`).
+> **Status:** OPEN — filed 2026-12-12 from riir-rethink `.issues/072` (the clef-2 rival re-bench lane; reflex owns the harness file — this issue is that file's work order, never edited from rethink). T1/T1b/T2a are DONE rethink-side (`.research/031`: hosted-lane ToS verdict PERMITTED; sample + spend ceiling pre-registered in rethink `.benchmarks/117`). Routed to this lane 2026-12-12 (rethink route `01a2698b`, holder report `01a2698f`) — no reflex lane held it.
+**Claimed:** riir-rethink@amo ([M] riir-rethink lane), 1797067751, expires 2026-12-14T09:29:11+00:00
 
 ## Why
 

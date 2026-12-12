@@ -1179,6 +1179,18 @@ const SUITES: &[SuiteSpec] = &[
     },
 ];
 
+/// The data-home half of a suite's [`SUITES`] row — `(dataset_dir,
+/// eval_split)` by name — PUB for the export seam (issue 138 T5 prep):
+/// the i072 bodies exporter resolves the sample suites through THIS table,
+/// never a hand-typed copy, so a split/directory drift fails the export
+/// loud instead of silently building bodies the harness would not build.
+pub fn eval_spec(name: &str) -> Option<(&'static str, &'static str)> {
+    SUITES
+        .iter()
+        .find(|s| s.name == name)
+        .map(|s| (s.dataset_dir, s.eval_split))
+}
+
 /// Never called — synthetic suites build via their `synthetic` fn; this
 /// placeholder keeps the `build` field total.
 fn synthetic_build_unused(_rows: &Value, _max_rows: usize) -> Suite {
@@ -2607,7 +2619,12 @@ pub struct RunOutput {
 /// filename order, concatenated component-by-component in the order given,
 /// into one synthetic envelope. Every existing caller passes a single split
 /// (no comma) and is unchanged.
-fn load_rows(dir: &Path, split: &str) -> Result<Value, String> {
+///
+/// PUB for the export seam (issue 138 T5 prep): the i072 bodies exporter
+/// builds the sample rows through the SAME loader the harness prepares
+/// with — a re-implemented page walk would drift the first time the
+/// envelope shape moves.
+pub fn load_rows(dir: &Path, split: &str) -> Result<Value, String> {
     let mut rows: Vec<Value> = Vec::new();
     let mut features: Option<Value> = None;
     if split.contains(',') {

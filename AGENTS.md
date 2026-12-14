@@ -139,8 +139,9 @@ cargo run --release --bin harness -- --ceiling-probe --suite sst5 --out .benchma
 # Set-refine A/B (Issue 090 C2 / katgpt-rs Plan 627, opt-in `set_refine`, Bench 150 — MEASURED NEGATIVE, stays opt-in;
 # re-open = a different key family, never a γ/τ retune):
 cargo run --release --features set_refine --bin harness -- --set-refine-ab --out .benchmarks/150_set_refine_ab_goat
-# The derived lane (plan 015 — per-suite authored scoring recipes over the bounded interpreter; T2–T6 landed 2026-12-08,
-# `fb83e59`; pilot T7 pending). ONE frozen test read per (suite, split), ledger-refused on repeat (--derived-new-holdout
+# The derived lane (plan 015 COMPLETE 2026-12-11 — the third lane class, recipes as DATA over the bounded interpreter;
+# bench 209 banking77 PASS +9.00 pp / sst5 PASS-marginal, T4b echo arm retained ≫ bar ×4 — the DEV-posture derived arm
+# FULL, never a serve claim; record .benchmarks/209_derived_pilot/RESULTS.md + t4b_echo_probe/). ONE frozen test read per (suite, split), ledger-refused on repeat (--derived-new-holdout
 # supersedes with disclosure, default ledger .benchmarks/derived_read_ledger.json); the relabel echo gate runs cal-side
 # BEFORE the test read (no drop = ECHO refusal — the features read structure, not label content). Ungated in the harness
 # bin; pmi-svd recipes additionally need --features derived_pmi_svd:

@@ -1276,7 +1276,21 @@ pub fn run_view_ab(opts: &RunOptions) -> Result<serde_json::Value, String> {
             && n.selected_view == "bag"
             && n.selected_noul_domain.is_none()
     });
-    if nb.is_none() || posture.head_selection.is_some() || posture.ridge_selection.is_some() {
+    // "selected 0" = the ladder ran and picked OFF — the published face
+    // carries Some(scale 0), never None, for the dataset-path selections
+    // (the first guard attempt mis-assumed None and refused the correct
+    // face pre-read; i142's attempt-1 evidence is preserved on amo).
+    let head_off = posture
+        .head_selection
+        .as_ref()
+        .map(|s| s.selected == 0.0)
+        .unwrap_or(true);
+    let ridge_off = posture
+        .ridge_selection
+        .as_ref()
+        .map(|s| s.selected_scale == 0.0)
+        .unwrap_or(true);
+    if nb.is_none() || !head_off || !ridge_off {
         return Err(
             "unsupported views posture: the fitted selections are not the published massive face"
                 .into(),
@@ -1420,6 +1434,24 @@ mod tests {
             "the published massive posture selects nb scale 4"
         );
         assert_eq!(nb.selected_alpha, "observed-laplace");
+        assert_eq!(nb.selected_view, "bag");
+        assert!(nb.selected_noul_domain.is_none());
+        // The guard's head/ridge arms — "selected 0" carries Some(scale 0),
+        // never None (the first guard attempt mis-assumed None and refused
+        // the correct face pre-read; this pin exists so that class is
+        // test-visible).
+        let head_off = posture
+            .head_selection
+            .as_ref()
+            .map(|s| s.selected == 0.0)
+            .unwrap_or(true);
+        let ridge_off = posture
+            .ridge_selection
+            .as_ref()
+            .map(|s| s.selected_scale == 0.0)
+            .unwrap_or(true);
+        assert!(head_off, "the published massive face selects head OFF");
+        assert!(ridge_off, "the published massive face selects ridge OFF");
     }
 
     fn td(label: &str, text: &str) -> TrainDoc {

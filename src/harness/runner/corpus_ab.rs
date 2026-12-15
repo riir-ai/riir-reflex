@@ -1265,6 +1265,23 @@ pub fn run_view_ab(opts: &RunOptions) -> Result<serde_json::Value, String> {
     if posture.cfg.oc_scale > 0. || posture.effective_cap != 48 {
         return Err("unsupported views posture".into());
     }
+    // The published massive face's SELECTIONS, asserted before any read:
+    // Bench 210's defect moved the posture fit (nb scale 1 vs the published
+    // 4) while oc_scale and effective_cap still matched, so the existing
+    // guard above could not see it. A selection this lane does not refuse
+    // is a posture the published row was never measured at.
+    let nb = posture.nb_selection.as_ref().filter(|n| {
+        n.selected_scale == 4.0
+            && n.selected_alpha == "observed-laplace"
+            && n.selected_view == "bag"
+            && n.selected_noul_domain.is_none()
+    });
+    if nb.is_none() || posture.head_selection.is_some() || posture.ridge_selection.is_some() {
+        return Err(
+            "unsupported views posture: the fitted selections are not the published massive face"
+                .into(),
+        );
+    }
     let (views, sources, unchanged, stats) = view_pool(&seat.train);
     if views.len() != seat.train.len()
         || views

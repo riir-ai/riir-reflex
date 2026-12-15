@@ -38,8 +38,9 @@ use crate::embed::EMBED_DIM;
 use crate::engine::{DecisionEngine, ExpertSpec};
 use crate::harness::suites::{QKind, SuiteCase, TrainDoc};
 
-/// The published massive modelless row (Bench 052 / the arena re-baseline
-/// — the A/B's arm-A reproduction anchor; massive-only).
+/// The published massive modelless row (Bench 052 / the arena re-baseline —
+/// the A/B's arm-A reproduction anchor; massive-only; reproduced exactly at
+/// Bench 197, stale at `f04c6686` per Bench 210 — re-baseline: Issue 141 T2).
 const PUBLISHED_MASSIVE_A0: f64 = 0.7800;
 
 /// Per-suite A/B record.

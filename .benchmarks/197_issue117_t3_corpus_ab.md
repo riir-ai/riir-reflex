@@ -1,6 +1,6 @@
 # Bench 197 — Issue 117 T3+T4: the frozen `--corpus-ab` V5 paired read (massive_intent_en)
 
-> **STALE-ANCHOR NOTE (2026-12-15, Bench 210):** the arm-A anchor this record reproduced exactly (0.7800) no longer reproduces at the current tree — reflex `f04c6686` + katgpt-core 0.6.1 reads arm A **0.78667** (2/300 cases). Attribution pending Issue 141 T1; re-baseline pending Issue 141 T2. Do not treat the 0.7800 row as current until the re-baseline lands.
+> **ANCHOR-NOTE CORRECTED (2026-12-15, issue 141 T1):** the stale-anchor warning this note carried earlier today (Bench 210's INVALID) was WRONG about the anchor — issue 141 T1's deciding test re-measured arm A at the current tree (`f04c6686` + katgpt-core 0.6.1) through the incumbent lane: **0.7800 EXACTLY** (and at the 197-era tree too). The 0.78667 reading was the `@views` lane's own seat defect (fixed `2dbbc09b`); this record's 0.7800 anchor stands current, no re-baseline fired.
 
 The internalization gate over the Bench-196 sealed synth artifact: **V5 PASS** — synthesis lifts the modelless row. Per the issue's own law (keep on PASS, discard on fail, no retuning), the corpus is KEPT as a validated artifact; any serving-posture consequence (arming, rate band) stays the owner-gated follow-up, not this issue.
 

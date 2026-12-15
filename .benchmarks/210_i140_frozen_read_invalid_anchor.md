@@ -23,6 +23,8 @@ The anchor (`PUBLISHED_MASSIVE_A0 = 0.7800`) was published at Bench 052 (the are
 
 Precedent: Bench 089 — the same anchor voided a verdict once before; its root cause was a lane-level engine-posture bug, fixed same day, re-run reproduced 0.7800 exactly. The anchor law ("a drift there means the instrument is mis-built, and the verdict is void before it is read") has now fired twice and done its job both times.
 
+**Postscript (2026-12-15, issue 141 T1 — the attribution RESOLVED):** the deciding arm-A test ran both legs (amo exclusive; the incumbent `--corpus-ab` lane, corpus_synth artifact — arm A is artifact-content-independent, and the B-arm numbers reproduced Bench 197's exactly because the i117 synthesis reproduced the 089-era synthesis bit-for-bit). Leg A at `f04c6686` + katgpt-core 0.6.1: arm A **0.7800 EXACTLY**. Leg B at `1796ad6` + katgpt-core 0.5.0 (control): **0.7800 exactly**. The anchor never moved — substrate drift REFUTED; the miss was the `@views` lane's own seat defect (a hand-rolled Seat fed `fit_posture` a labels list in intent-file order; the order-sensitive stratified selection slices fitted nb scale 1 where the published posture selects scale 4). Fixed `2dbbc09b` (the lane consumes `seat::prepare_seat`; posture pin verified). Issue 141 T2's re-baseline is NOT-FIRED — the anchor is alive at the current tree. The two legs' exit-1 job verdicts were a result-parsing shape (the plain lane prints Markdown), post-measurement.
+
 ## Design lesson (carried into Issue 141 as a requirement)
 
 The anchor check runs only AFTER the frozen read — an anchor miss burns the hypothesis read. Any future pre-registration on this lane must reproduce the arm-A anchor with an **arm-A-only incumbent read BEFORE arm B is opened**.

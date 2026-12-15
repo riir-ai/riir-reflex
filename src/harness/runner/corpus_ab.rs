@@ -36,11 +36,16 @@ use super::{
 };
 use crate::embed::EMBED_DIM;
 use crate::engine::{DecisionEngine, ExpertSpec};
+#[cfg(feature = "rho_probe")]
+use crate::harness::suites::Suite;
 use crate::harness::suites::{QKind, SuiteCase, TrainDoc};
 
 /// The published massive modelless row (Bench 052 / the arena re-baseline —
 /// the A/B's arm-A reproduction anchor; massive-only; reproduced exactly at
-/// Bench 197, stale at `f04c6686` per Bench 210 — re-baseline: Issue 141 T2).
+/// Bench 197 and re-verified at the current tree by issue 141 T1's leg A
+/// (0.7800 exact, 2026-12-15) — Bench 210's INVALID was the views lane's
+/// own seat defect, never anchor staleness; issue 141 T2's re-baseline is
+/// NOT-FIRED).
 const PUBLISHED_MASSIVE_A0: f64 = 0.7800;
 
 /// Per-suite A/B record.
@@ -1240,57 +1245,41 @@ pub fn run_view_ab(opts: &RunOptions) -> Result<serde_json::Value, String> {
     if !opts.suites.is_empty() && opts.suites.as_slice() != [spec.name] {
         return Err("views requires massive_intent_en alone".into());
     }
-    let rows = super::load_rows(&opts.datasets_dir.join(spec.dataset_dir), "train")?;
-    let split = super::stratified_split(&rows, spec.name, spec.cal_cap);
-    let train = super::train_docs(&split.rest, spec.name);
-    let mut suite = (spec.build)(&split.front, 0);
-    for (i, c) in suite.cases.iter_mut().enumerate() {
-        c.id = super::namespaced_cal_id(spec.name, i);
-    }
-    // The published 59 domains are available from the static spec. The
-    // training pool has 60 labels, so it cannot define the engine universe.
-    let labels: Vec<String> =
-        include_str!("../../../scripts/paw_specs/massive_intent_en.intent.txt")
-            .lines()
-            .skip(1)
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .map(String::from)
-            .collect();
-    if train.len() != 11314 || suite.cases.len() != 200 || labels.len() != 59 {
+    // The seat is THE ONE derivation (prepare → stratified splits → corpora
+    // → labels), the same construction the incumbent corpus-ab lane fits
+    // and builds through. The hand-rolled re-derivation this lane carried
+    // before (Bench 210's INVALID — issue 141 T1) fed `fit_posture` a
+    // labels list in the static intent-file order; the stratified
+    // selection slices are order-sensitive (round-robin picks — WHICH
+    // labels get the extra round at budget 200 over 59), so the ladder
+    // selected nb scale 1 where the published posture selects scale 4,
+    // and arm A read 0.78667 against the 0.7800 anchor. The engine
+    // universe rides prepare()'s option-key union (59 domains — the
+    // training pool's 60th label never reaches the test front).
+    let seat = seat::prepare_seat(spec.name, &opts.datasets_dir)?;
+    let labels = seat.labels.clone();
+    if seat.train.len() != 11314 || seat.cal_cases.len() != 200 || labels.len() != 59 {
         return Err("views requires the registered MASSIVE train/cal population".into());
     }
-    let states: Vec<_> = suite
-        .cases
-        .iter()
-        .map(|c| super::serialize_state(&c.state))
-        .collect();
-    let seat = seat::Seat {
-        suite: suite.clone(),
-        train: train.clone(),
-        state_strs: states.clone(),
-        cal_cases: suite.cases.clone(),
-        cal_state_strs: states.clone(),
-        labels: labels.clone(),
-        pool_rows: split.rest,
-        synthetic: false,
-        gate_fit_cases: None,
-        synth: None,
-    };
     let posture = published_posture::<59>(spec, &seat)?;
     if posture.cfg.oc_scale > 0. || posture.effective_cap != 48 {
         return Err("unsupported views posture".into());
     }
-    let (views, sources, unchanged, stats) = view_pool(&train);
-    if views.len() != train.len() || views.iter().zip(&train).any(|(b, a)| b.label != a.label) {
+    let (views, sources, unchanged, stats) = view_pool(&seat.train);
+    if views.len() != seat.train.len()
+        || views
+            .iter()
+            .zip(&seat.train)
+            .any(|(b, a)| b.label != a.label)
+    {
         return Err("views changed corpus budget".into());
     }
     let changed = views
         .iter()
-        .zip(&train)
+        .zip(&seat.train)
         .filter(|(b, a)| b.text != a.text)
         .count();
-    let ea = excitation(&train);
+    let ea = excitation(&seat.train);
     let eb = excitation(&views);
     let compare = |prepared: &super::Prepared| {
         let start = std::time::Instant::now();
@@ -1319,9 +1308,17 @@ pub fn run_view_ab(opts: &RunOptions) -> Result<serde_json::Value, String> {
         )
     };
     let cal = super::Prepared {
-        suite,
-        train,
-        state_strs: states,
+        // The cal-phase guard surface: the seat's own cal face (prepare()'s
+        // derivation — the 200 namespaced cal cases). Engine-inert: the
+        // engines come from the closure's captured seat; this Prepared
+        // only supplies the scored case set.
+        suite: Suite {
+            name: spec.name,
+            cases: seat.cal_cases.clone(),
+            option_counts_note: "",
+        },
+        train: seat.train.clone(),
+        state_strs: seat.cal_state_strs.clone(),
         cal_cases: vec![],
         cal_state_strs: vec![],
         labels: labels.clone(),
@@ -1340,15 +1337,22 @@ pub fn run_view_ab(opts: &RunOptions) -> Result<serde_json::Value, String> {
     if !passes(&pre) {
         return Ok(report);
     }
-    let frozen = prepare(spec, &opts.datasets_dir)?;
-    let mut check = frozen.labels.clone();
-    check.sort();
-    if check != labels
-        || frozen.train != cal.train
-        || frozen.suite.cases.len() != 300
-        || frozen.cal_cases != seat.cal_cases
-    {
-        return Err("views train, cal, test size or label mismatch".into());
+    // The frozen (test) phase: reconstructed from the seat — the SAME
+    // prepare() derivation prepare_seat consumed, never a second one
+    // (a re-derive here would double the loads and re-open the drift
+    // surface the seat fix closes).
+    let frozen = super::Prepared {
+        suite: seat.suite.clone(),
+        train: seat.train.clone(),
+        state_strs: seat.state_strs.clone(),
+        cal_cases: seat.cal_cases.clone(),
+        cal_state_strs: seat.cal_state_strs.clone(),
+        labels: labels.clone(),
+        pool_rows: seat.pool_rows.clone(),
+        slices: None,
+    };
+    if frozen.suite.cases.len() != 300 {
+        return Err("views test size mismatch".into());
     }
     let row = compare(&frozen)?;
     let verdict = if !passes(&row) || (row.acc_gold - PUBLISHED_MASSIVE_A0).abs() > 1e-6 {
@@ -1368,6 +1372,38 @@ pub fn run_view_ab(opts: &RunOptions) -> Result<serde_json::Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "rho_probe")]
+    #[test]
+    #[ignore = "heavy: full prepare_seat + the posture ladder over the 11,314-doc pool (debug ≈ minutes; stack-hungry — run with RUST_MIN_STACK=33554432, release preferred): cargo test -p riir-reflex --release --features rho_probe views_seat_fits -- --ignored"]
+    fn views_seat_fits_the_published_posture() {
+        // The Bench 210 defect class: the views lane's hand-rolled seat fed
+        // fit_posture a labels list in the static intent-file order, and the
+        // order-sensitive stratified selection slices selected nb scale 1
+        // where the published posture selects scale 4 — arm A read 0.78667
+        // against the 0.7800 anchor. The seat is now THE incumbent
+        // derivation (prepare_seat); this pins the fitted posture to it.
+        // Dataset-gated: skips loud without the training shard.
+        let dir = std::path::Path::new(".raw/datasets_t20k");
+        if !dir.join("massive_intent_en/train-000.json").exists() {
+            eprintln!("SKIP: .raw/datasets_t20k absent — the posture pin needs the training shard");
+            return;
+        }
+        let spec = SUITES
+            .iter()
+            .find(|s| s.name == "massive_intent_en")
+            .expect("registry");
+        let seat = seat::prepare_seat(spec.name, dir).expect("seat");
+        let posture = published_posture::<59>(spec, &seat).expect("posture");
+        let nb = posture
+            .nb_selection
+            .expect("massive arms the count-table lever at the published posture");
+        assert_eq!(
+            nb.selected_scale, 4.0,
+            "the published massive posture selects nb scale 4"
+        );
+        assert_eq!(nb.selected_alpha, "observed-laplace");
+    }
 
     fn td(label: &str, text: &str) -> TrainDoc {
         TrainDoc {

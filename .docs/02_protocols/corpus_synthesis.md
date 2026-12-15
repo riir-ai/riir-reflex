@@ -194,6 +194,22 @@ stdout with calibration echo checks, unchanged-twin counts and full-pool excitat
 A preflight refusal leaves `test` null. The frozen comparison is single-use and already
 queued. Consult the issue's execution record before recovery.
 
+**Postscript (2026-12-15, issue 141 T1 + the `2dbbc09b` repair):** Bench 210's INVALID was
+the views lane's own seat defect — a hand-rolled Seat fed `fit_posture` a labels list in
+the static intent-file order, and the order-sensitive stratified selection slices fitted
+nb scale 1 where the published posture selects scale 4. The lane now consumes
+`seat::prepare_seat` (the ONE derivation); the anchor was never stale (the incumbent lane
+reproduces 0.7800 exactly at the current tree). The hypothesis re-tests under issue 142's
+own pre-registration.
+
+## The arm-A pre-read requirement (issue 141 T3)
+
+Any future pre-registration on this lane reproduces the arm-A anchor with an
+arm-A-only incumbent read BEFORE arm B is opened — an anchor miss must never burn
+a hypothesis read again (Bench 210 spent issue 140's read on exactly that class;
+the anchor check runs after the read by the lane's construction, so the pre-read
+assert is the experiment's own pre-registration duty, not the lane's).
+
 ## Status (pointers, never restated numbers)
 
 - Pilot DONE, kill gate PASS with wide margin (Bench 120 — the report is

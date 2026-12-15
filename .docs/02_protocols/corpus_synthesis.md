@@ -185,6 +185,15 @@ partial state is lost, restart the same command). If the teacher server
 dies while the harness lives, do NOT restart mid-run — the harness holds
 one client; wait, or kill both and restart clean.
 
+## Equal-size view experiment
+
+Issue 140 (`f04c6686`) adds `--corpus-ab @views` under `rho_probe` for MASSIVE English.
+The treatment replaces alternate same-label documents with deterministic paraphrases of
+retained originals. Both arms use the same gold-fit posture. The harness writes JSON to
+stdout with calibration echo checks, unchanged-twin counts and full-pool excitation.
+A preflight refusal leaves `test` null. The frozen comparison is single-use and already
+queued. Consult the issue's execution record before recovery.
+
 ## Status (pointers, never restated numbers)
 
 - Pilot DONE, kill gate PASS with wide margin (Bench 120 — the report is

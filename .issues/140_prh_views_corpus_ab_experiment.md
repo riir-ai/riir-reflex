@@ -1,5 +1,5 @@
 # Issue 140: EXPERIMENT — view-augmented corpus (paraphrase twins) vs flat corpus through the corpus-ab V5 gate
-**Status:** T1–T2 frozen in `0d82dce2`. The opt-in harness is implemented. T3–T6 await exclusive execution and disposition.
+**Status:** T1–T2 frozen in `0d82dce2`. Harness `f04c6686` queued on amo. T3–T6 await results and disposition.
 **Claimed:** codex-views@m3, 1797319487, expires 2026-12-17T07:24:47Z
 
 **Source:** `../katgpt-rs/.research/713_PRH_Good_Views_Pair_Free_Rotation.md`. The paper's law: positive pairs = two observations of one scene dominate sample count for alignment-type learning (42× fewer samples than NTP on the same corpus).
@@ -32,3 +32,8 @@ The corpus-ab V5 gate IS the proof path (paired LB95 + echo gates + one frozen r
 - [x] T2. Zero arm-specific tuning. Freeze corpus size and per-label counts before either evaluation. Use the same stratified 200 calibration cases for preflight, followed only on success by the single 300-case evaluation. Fit once on gold. Refuse an arm-A miss of 0.7800, a changed corpus or a label-universe mismatch.
 - [ ] T3. Apply the existing entropy KL ≤ 0.05 and word-dropout echo gates to the calibration slice before opening frozen test cases. Refuse an echo or a calibration split mismatch. Apply the same guards again on the frozen read.
 - [ ] T4–T6. Use V5 and the stated three-way disposition. Measure report-only excitation of the 256-dimensional document embeddings on each full pool (gain 1, energy floor 1e-12). Improvement means strictly higher centered excitation. No hosted model and no additional seed.
+
+## Execution record
+
+- [x] Scoped Clippy and all seven corpus A/B tests passed, including discarded-text isolation. Verified the training shard is present on amo.
+- [ ] Collect amo exclusive job `01a2789f-41a2-7bc0-ad2b-70128cafe78a` (15m estimate, 2h timeout, notify `codex-views@m3`). The detached worktree starts at `772ffaaa`, fetches and verifies `f04c6686` before building. Collect `~/riir-bench/reflex140/preflight.log` and `read/{commit,report.json,harness.log}` from that directory. The job creates `read` exclusively after preflight. If present, inspect the log before any recovery. Never repeat an evaluation read.

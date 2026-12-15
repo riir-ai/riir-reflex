@@ -14,6 +14,7 @@
 
 - **Poisoned:** macOS `airportd` (pid 211) ran ~15 s inside the exclusive window (08:53:29–08:53:44Z) — during the `sleep 90` settle, entirely BEFORE the harness's own ~35 s read window (load watch: window HELD under 6). No measurement-window impact; the decide-window lapsed and the job record stands FAILED.
 - **Sentinel-refused:** the command pinned the worktree at `772ffaaa` and fetched+switched to `f04c6686` inside the job; sprint!326 T3's wrong-tree sentinel refused the run at end (`green-over-a-foreign-clone laundering class`). The report content is valid evidence of what `f04c6686` computes (in-job `rev-parse` verification + the report's git field agree), but the job is not a blessed measurement. Future runs on this lane pin `--worktree riir-reflex@f04c6686` directly.
+- **Substrate provenance (recovered from the job log's mirror manifest):** katgpt-rs @ **`67596747df`** (the exact commit i141 T1 Leg A is pinned to — Leg A compares like with like on the substrate axis), riir-infer @ `11d2223df`, riir-reflexer @ `c6baf05c`; katgpt-core **0.6.1** per the lock pin. The mirror manifest line in `~/riir-bench`'s job log (`01a278df`) is the citation; it is not restated by the harness report itself.
 - Two earlier attempts died at runner setup (undeclared sibling → mirrors declared per sprint!326 T2; mirror-root cwd → `cd riir-reflex`).
 
 ## Why the anchor missed — attributed provisionally, NOT isolated
@@ -29,4 +30,4 @@ The anchor check runs only AFTER the frozen read — an anchor miss burns the hy
 ## Artifacts
 
 - amo: `~/riir-bench/reflex140/{preflight.log,read/{commit,report.json,harness.log}}` (the consumed read's report; preflight PROVENANCE `power=AC Power load=3.28 swap=3340.25M canary=skipped powermode=0(auto) ane=ok`).
-- Local copy of the report: `/tmp/reflex140-report.json` on m3 (session scratch — the numbers quoted here are pinned above).
+- Committed beside this record: [`210_i140_frozen_read_report.json`](210_i140_frozen_read_report.json) — byte-exact copy of amo's `read/report.json` (sha256 `2b7046e8534a412b0581a3e2f601e2fb51f8682bccb88d3a1b848fbc2c615b4a`; the trailing load-watch line after the JSON object is the runner's own provenance append, kept byte-exact). The earlier session-scratch copy at `/tmp/reflex140-report.json` on m3 no longer exists; this committed copy is the local record of record.

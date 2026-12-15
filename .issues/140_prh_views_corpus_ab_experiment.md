@@ -1,5 +1,5 @@
 # Issue 140: EXPERIMENT — view-augmented corpus (paraphrase twins) vs flat corpus through the corpus-ab V5 gate
-**Status:** Claimed. Freeze the equal-size experiment before reading any evaluation cases.
+**Status:** T1–T2 frozen in `0d82dce2`. The opt-in harness is implemented. T3–T6 await exclusive execution and disposition.
 **Claimed:** codex-views@m3, 1797319487, expires 2026-12-17T07:24:47Z
 
 **Source:** `../katgpt-rs/.research/713_PRH_Good_Views_Pair_Free_Rotation.md`. The paper's law: positive pairs = two observations of one scene dominate sample count for alignment-type learning (42× fewer samples than NTP on the same corpus).

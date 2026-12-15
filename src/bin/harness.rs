@@ -2537,6 +2537,16 @@ fn harness_main() {
         return;
     }
     if let Some(ab_path) = corpus_ab.clone() {
+        #[cfg(feature = "rho_probe")]
+        if ab_path == std::path::Path::new("@views") {
+            if corpus_ab_mix {
+                die("@views is incompatible with --corpus-ab-mix");
+            }
+            let out = runner::run_view_ab(&opts).unwrap_or_else(|e| die(&e));
+            let json = serde_json::to_string_pretty(&out).expect("serialize views");
+            println!("{json}");
+            return;
+        }
         // Plan 426 T5 — the V5 gate: gold-only vs +synth over ONE frozen
         // test read (paired LB95 + the aliveness anchor). Plan 621 T5.1 —
         // --probe-delta-ab adds the paired counterfactual ΔV certification

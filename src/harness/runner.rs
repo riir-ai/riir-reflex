@@ -130,6 +130,8 @@ pub use synth::{
 
 pub(crate) mod canaries;
 mod corpus_ab;
+#[cfg(feature = "rho_probe")]
+pub use corpus_ab::run_view_ab;
 pub use corpus_ab::{CorpusAbOutput, render_corpus_ab_markdown, run_corpus_ab};
 
 // Issue 130 — the Lepski cascade adaptive-depth premise check + G3 cell

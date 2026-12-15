@@ -337,9 +337,80 @@ fn corpus_ab_suite<const N: usize>(
     // the knob pin). Both arms share ONE fitted posture: the A/B varies
     // ONLY the corpus content.
     let seat = seat::prepare_seat(spec.name, &opts.datasets_dir)?;
-    let posture = seat::fit_posture::<N>(
+    let posture = published_posture::<N>(spec, &seat)?;
+    if posture.cfg.oc_scale > 0.0 {
+        return Err(format!(
+            "corpus-ab {}: the seat posture arms the option-conditioned tables — the \\
+             +synth corpus arm cannot carry them; the lane refuses rather than mis-build",
+            spec.name
+        ));
+    }
+    let cfg = posture.cfg.clone();
+    let effective_cap = posture.effective_cap;
+    let _ = cap;
+
+    // Arm A: the seat build at the fitted posture (gold pool, the selected
+    // cap) — the deployed engine, byte-equal to run()'s.
+    let (eng_a, fb_a) = seat::build_seat_engine::<N>(spec.name, &seat, effective_cap, cfg.clone())?;
+    if !fb_a.is_empty() {
+        eprintln!(
+            "  [corpus-ab {}] gold arm: {} label(s) with NO pool docs → self-doc fallback",
+            spec.name,
+            fb_a.len()
+        );
+    }
+    // Arm B: the SAME posture, corpus = gold cap + synth beyond it — the
+    // retrieval specs AND the count tables (arm A's tables read the
+    // uncapped pool; arm B's read that pool plus the synth docs — the
+    // corpus extension is the only difference between the arms).
+    #[cfg(feature = "nb_scope")]
+    let nb_sets_b =
+        (cfg.nb_scale > 0.0).then(|| super::nb_doc_sets(&prepared.train, labels, synth_docs));
+    #[cfg(not(feature = "nb_scope"))]
+    let nb_sets_b: Option<Vec<Vec<String>>> = None;
+    let (specs_b, fb_b, extra_used) = arm_specs(
+        &prepared.train,
+        synth_docs,
+        labels,
+        effective_cap,
+        extra_cap,
+        nb_sets_b.as_deref(),
+    );
+    let eng_b = DecisionEngine::<N, EMBED_DIM>::build_specs(specs_b, cfg.clone())
+        .map_err(|e| format!("engine build ({} +synth): {e}", spec.name))?;
+    if !fb_b.is_empty() {
+        eprintln!(
+            "  [corpus-ab {}] synth arm: {} label(s) with NO docs at all → self-doc fallback",
+            spec.name,
+            fb_b.len()
+        );
+    }
+
+    score_arms(
+        spec,
+        prepared,
+        synth_docs,
+        synth_rows_total,
+        synth_path,
+        extra_cap,
+        opts,
+        mix,
+        t_start,
+        cfg,
+        effective_cap,
+        extra_used,
+        eng_a,
+        eng_b,
+    )
+}
+
+fn published_posture<const N: usize>(
+    spec: &SuiteSpec,
+    seat: &seat::Seat,
+) -> Result<seat::SeatPosture, String> {
+    seat::fit_posture::<N>(
         spec.name,
-        &seat,
+        seat,
         &seat::PostureKnobs {
             head_select: true,
             nb_select: true,
@@ -365,56 +436,28 @@ fn corpus_ab_suite<const N: usize>(
             // posture moves.
             drafter_fix: crate::engine::DrafterFix::PerByte,
         },
-    )?;
-    if posture.cfg.oc_scale > 0.0 {
-        return Err(format!(
-            "corpus-ab {}: the seat posture arms the option-conditioned tables — the \\
-             +synth corpus arm cannot carry them; the lane refuses rather than mis-build",
-            spec.name
-        ));
-    }
-    let cfg = posture.cfg.clone();
-    let effective_cap = posture.effective_cap;
-    let _ = cap;
+    )
+}
 
-    // Arm A: the seat build at the fitted posture (gold pool, the selected
-    // cap) — the deployed engine, byte-equal to run()'s.
-    let (mut eng_a, fb_a) =
-        seat::build_seat_engine::<N>(spec.name, &seat, effective_cap, cfg.clone())?;
-    if !fb_a.is_empty() {
-        eprintln!(
-            "  [corpus-ab {}] gold arm: {} label(s) with NO pool docs → self-doc fallback",
-            spec.name,
-            fb_a.len()
-        );
-    }
-    // Arm B: the SAME posture, corpus = gold cap + synth beyond it — the
-    // retrieval specs AND the count tables (arm A's tables read the
-    // uncapped pool; arm B's read that pool plus the synth docs — the
-    // corpus extension is the only difference between the arms).
-    #[cfg(feature = "nb_scope")]
-    let nb_sets_b =
-        (cfg.nb_scale > 0.0).then(|| super::nb_doc_sets(&prepared.train, labels, synth_docs));
-    #[cfg(not(feature = "nb_scope"))]
-    let nb_sets_b: Option<Vec<Vec<String>>> = None;
-    let (specs_b, fb_b, extra_used) = arm_specs(
-        &prepared.train,
-        synth_docs,
-        labels,
-        effective_cap,
-        extra_cap,
-        nb_sets_b.as_deref(),
-    );
-    let mut eng_b = DecisionEngine::<N, EMBED_DIM>::build_specs(specs_b, cfg.clone())
-        .map_err(|e| format!("engine build ({} +synth): {e}", spec.name))?;
-    if !fb_b.is_empty() {
-        eprintln!(
-            "  [corpus-ab {}] synth arm: {} label(s) with NO docs at all → self-doc fallback",
-            spec.name,
-            fb_b.len()
-        );
-    }
-
+#[allow(clippy::too_many_arguments)]
+fn score_arms<const N: usize>(
+    spec: &SuiteSpec,
+    prepared: &super::Prepared,
+    synth_docs: &[TrainDoc],
+    synth_rows_total: usize,
+    synth_path: &Path,
+    extra_cap: usize,
+    opts: &RunOptions,
+    mix: bool,
+    t_start: std::time::Instant,
+    cfg: crate::engine::EngineConfig,
+    effective_cap: usize,
+    extra_used: usize,
+    mut eng_a: DecisionEngine<N, EMBED_DIM>,
+    mut eng_b: DecisionEngine<N, EMBED_DIM>,
+) -> Result<CorpusAbSuite, String> {
+    #[cfg(not(feature = "probe_delta_ab"))]
+    let _ = opts;
     let (eval_a, lat_a) = eval_engine(
         &mut eng_a,
         &prepared.suite.cases,
@@ -1134,6 +1177,193 @@ fn mix_block_computed<const N: usize>(
     })
 }
 
+/// Issue 140. Replace alternate same-label rows without moving their labels.
+/// Only retained originals contribute to the substitution vocabulary.
+#[cfg(feature = "rho_probe")]
+fn view_pool(
+    train: &[TrainDoc],
+) -> (
+    Vec<TrainDoc>,
+    usize,
+    usize,
+    crate::harness::paraphrase::ParaphraseStats,
+) {
+    let mut labels = BTreeMap::new();
+    let mut sources = Vec::new();
+    let mut replacements = Vec::new();
+    for (i, row) in train.iter().enumerate() {
+        let label = labels.len();
+        let (id, pending) = labels.entry(&row.label).or_insert((label, None));
+        if let Some(j) = pending.take() {
+            replacements.push((i, j));
+        } else {
+            *pending = Some(sources.len());
+            sources.push((row.text.clone(), *id));
+        }
+    }
+    let (twins, stats) = crate::harness::paraphrase::paraphrase_docs(&sources, labels.len(), 140);
+    let mut result = train.to_vec();
+    let mut unchanged = 0;
+    for (i, j) in replacements {
+        unchanged += usize::from(sources[j].0 == twins[j].0);
+        result[i].text.clone_from(&twins[j].0);
+    }
+    (result, sources.len(), unchanged, stats)
+}
+
+#[cfg(feature = "rho_probe")]
+fn excitation(pool: &[TrainDoc]) -> katgpt_core::data_probe::Excitation {
+    use katgpt_core::data_probe::{ExcitationScratch, excitation_census};
+    let mut matrix = vec![0.; pool.len() * EMBED_DIM];
+    for (row, doc) in matrix.as_chunks_mut::<EMBED_DIM>().0.iter_mut().zip(pool) {
+        crate::embed::Embedder.embed_into(doc.text.as_bytes(), row);
+    }
+    excitation_census(
+        &matrix,
+        EMBED_DIM,
+        1.,
+        1e-12,
+        &mut ExcitationScratch::with_capacity(EMBED_DIM),
+    )
+}
+
+/// MASSIVE equal-size A/B. The first file access to the test split is below
+/// the calibration echo check. No synth artifact is appended on this path.
+#[cfg(feature = "rho_probe")]
+pub fn run_view_ab(opts: &RunOptions) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    let spec = SUITES
+        .iter()
+        .find(|s| s.name == "massive_intent_en")
+        .expect("registry");
+    if !opts.suites.is_empty() && opts.suites.as_slice() != [spec.name] {
+        return Err("views requires massive_intent_en alone".into());
+    }
+    let rows = super::load_rows(&opts.datasets_dir.join(spec.dataset_dir), "train")?;
+    let split = super::stratified_split(&rows, spec.name, spec.cal_cap);
+    let train = super::train_docs(&split.rest, spec.name);
+    let mut suite = (spec.build)(&split.front, 0);
+    for (i, c) in suite.cases.iter_mut().enumerate() {
+        c.id = super::namespaced_cal_id(spec.name, i);
+    }
+    // The published 59 domains are available from the static spec. The
+    // training pool has 60 labels, so it cannot define the engine universe.
+    let labels: Vec<String> =
+        include_str!("../../../scripts/paw_specs/massive_intent_en.intent.txt")
+            .lines()
+            .skip(1)
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect();
+    if train.len() != 11314 || suite.cases.len() != 200 || labels.len() != 59 {
+        return Err("views requires the registered MASSIVE train/cal population".into());
+    }
+    let states: Vec<_> = suite
+        .cases
+        .iter()
+        .map(|c| super::serialize_state(&c.state))
+        .collect();
+    let seat = seat::Seat {
+        suite: suite.clone(),
+        train: train.clone(),
+        state_strs: states.clone(),
+        cal_cases: suite.cases.clone(),
+        cal_state_strs: states.clone(),
+        labels: labels.clone(),
+        pool_rows: split.rest,
+        synthetic: false,
+        gate_fit_cases: None,
+        synth: None,
+    };
+    let posture = published_posture::<59>(spec, &seat)?;
+    if posture.cfg.oc_scale > 0. || posture.effective_cap != 48 {
+        return Err("unsupported views posture".into());
+    }
+    let (views, sources, unchanged, stats) = view_pool(&train);
+    if views.len() != train.len() || views.iter().zip(&train).any(|(b, a)| b.label != a.label) {
+        return Err("views changed corpus budget".into());
+    }
+    let changed = views
+        .iter()
+        .zip(&train)
+        .filter(|(b, a)| b.text != a.text)
+        .count();
+    let ea = excitation(&train);
+    let eb = excitation(&views);
+    let compare = |prepared: &super::Prepared| {
+        let start = std::time::Instant::now();
+        let cfg = &posture.cfg;
+        let cap = posture.effective_cap;
+        let (a, fa) = seat::build_seat_engine::<59>(spec.name, &seat, cap, cfg.clone())?;
+        let (b, fb) = super::build_engine::<59>(spec.name, &views, &labels, cap, cfg.clone())?;
+        if !fa.is_empty() || !fb.is_empty() {
+            return Err("views would use self-doc fallbacks".to_string());
+        }
+        score_arms(
+            spec,
+            prepared,
+            &[],
+            0,
+            Path::new("@views"),
+            0,
+            opts,
+            false,
+            start,
+            cfg.clone(),
+            cap,
+            0,
+            a,
+            b,
+        )
+    };
+    let cal = super::Prepared {
+        suite,
+        train,
+        state_strs: states,
+        cal_cases: vec![],
+        cal_state_strs: vec![],
+        labels: labels.clone(),
+        pool_rows: serde_json::Value::Null,
+        slices: None,
+    };
+    let mut pre = compare(&cal)?;
+    pre.aliveness = "calibration only, no test anchor".into();
+    let passes = |r: &CorpusAbSuite| {
+        r.determinism_ok && r.abstention.pass && r.ood.echo_verdict != "echo-suspect"
+    };
+    let mut report = json!({"git":git_sha(),"generator":"paraphrase_docs","seed":140,
+        "sources":sources,"unchanged_twins":unchanged,"generator_stats":stats,"replaced_rows_changed":changed,
+        "excitation_a":[ea.raw,ea.centered],"excitation_b":[eb.raw,eb.centered],
+        "cal":pre,"test":null,"verdict":"PREFLIGHT REFUSED"});
+    if !passes(&pre) {
+        return Ok(report);
+    }
+    let frozen = prepare(spec, &opts.datasets_dir)?;
+    let mut check = frozen.labels.clone();
+    check.sort();
+    if check != labels
+        || frozen.train != cal.train
+        || frozen.suite.cases.len() != 300
+        || frozen.cal_cases != seat.cal_cases
+    {
+        return Err("views train, cal, test size or label mismatch".into());
+    }
+    let row = compare(&frozen)?;
+    let verdict = if !passes(&row) || (row.acc_gold - PUBLISHED_MASSIVE_A0).abs() > 1e-6 {
+        "INVALID"
+    } else if row.delta_lb95 > 0. && row.acc_synth >= row.acc_gold {
+        "PASS"
+    } else if eb.centered > ea.centered {
+        "UNINTERPRETABLE"
+    } else {
+        "NEGATIVE"
+    };
+    report["verdict"] = json!(verdict);
+    report["test"] = json!(row);
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1143,6 +1373,30 @@ mod tests {
             label: label.to_string(),
             text: text.to_string(),
         }
+    }
+
+    #[cfg(feature = "rho_probe")]
+    #[test]
+    fn views_preserve_label_order_and_ignore_discarded_sources() {
+        let mut train = vec![
+            td("a", "alpha"),
+            td("b", "bravo"),
+            td("a", "discard"),
+            td("a", "alpha"),
+        ];
+        let (b, n, unchanged, _) = view_pool(&train);
+        assert_eq!((n, unchanged), (3, 1));
+        assert_eq!(
+            b,
+            vec![
+                train[0].clone(),
+                train[1].clone(),
+                train[0].clone(),
+                train[3].clone()
+            ]
+        );
+        train[2].text = "poison".into();
+        assert_eq!(view_pool(&train).0, b);
     }
 
     #[test]

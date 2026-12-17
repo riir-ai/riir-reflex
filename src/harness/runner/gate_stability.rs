@@ -59,6 +59,7 @@ use crate::embed::EMBED_DIM;
 use crate::engine::{
     EngineConfig, GateObservation, Posture, Scratch, THIN_SUPPORT_FLOOR, threshold_recommendation,
 };
+use crate::harness::metrics;
 use crate::harness::suites::{QKind, SplitMix64};
 use std::path::Path;
 
@@ -206,6 +207,14 @@ pub struct GateStabilitySuite {
     pub eval_n: usize,
     pub score: GateStabilityAxis,
     pub distance: GateStabilityAxis,
+    /// The i144 T3 margin-resolution census over the eval front's
+    /// calibrated confidences (published) vs the raw scores (margin
+    /// surface). `None` when the eval front is empty or the input is
+    /// degenerate — SILENT-WHEN-CLEAN: the record carries it only when
+    /// the census has something to say (a red names the saturated
+    /// surface; report-only, nothing demotes from here).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub census_red: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -459,6 +468,10 @@ struct SuiteAudit {
     distance: Vec<GateObservation>,
     eval_score: Vec<GateObservation>,
     eval_distance: Vec<GateObservation>,
+    /// The eval front's RAW (pre-calibrator) score confidences — the
+    /// margin surface the i144 T3 census reads the calibrated published
+    /// probabilities against (the temperature is the saturation source).
+    eval_score_raw: Vec<f32>,
 }
 
 /// The deterministic calibration pass, re-run verbatim at the default
@@ -594,6 +607,7 @@ fn audit_observations<const N: usize>(
 
     // ── the held-out front through the SAME engine + SAME calibrator ──
     let mut eval_score: Vec<GateObservation> = Vec::new();
+    let mut eval_score_raw: Vec<f32> = Vec::new();
     let mut eval_distance: Vec<GateObservation> = Vec::new();
     {
         let picked: Vec<usize> =
@@ -627,6 +641,7 @@ fn audit_observations<const N: usize>(
             let conf = calibrated_scale
                 .as_ref()
                 .map_or(raw_conf, |cal| cal.apply(raw_conf));
+            eval_score_raw.push(raw_conf);
             eval_score.push(GateObservation {
                 score: conf,
                 correct,
@@ -646,6 +661,7 @@ fn audit_observations<const N: usize>(
         distance: distance_obs,
         eval_score,
         eval_distance,
+        eval_score_raw,
     })
 }
 
@@ -701,6 +717,31 @@ pub fn run_gate_stability(
             distance.bootstrap.as_ref().map_or(f64::NAN, |b| b.sd),
             distance.stable,
         );
+        // i144 T3 — the census line (report-only, silent-when-clean):
+        // the published (calibrated) probabilities vs the raw margin
+        // surface over the SAME eval rows.
+        let census_red = metrics::margin_resolution_census(
+            &audit
+                .eval_score
+                .iter()
+                .map(|o| o.score)
+                .collect::<Vec<_>>(),
+            &audit.eval_score_raw,
+        )
+        .filter(|cell| cell.is_red())
+        .map(|cell| {
+            let c = cell
+                .concordance
+                .map_or_else(|| "n/a".to_string(), |v| format!("{v:.4}"));
+            format!(
+                "i144 census: prob_resolved {:.4} · margin_resolved {:.4} · concordance {} · tail_support {} · reds {}",
+                cell.prob_resolved,
+                cell.margin_resolved,
+                c,
+                cell.tail_support,
+                cell.reds.join("+")
+            )
+        });
         suites.push(GateStabilitySuite {
             suite: (*name).to_string(),
             labels: audit.labels,
@@ -708,6 +749,7 @@ pub fn run_gate_stability(
             eval_n: audit.eval_n,
             score,
             distance,
+            census_red,
         });
     }
     Ok(GateStabilityOutput {
@@ -845,6 +887,11 @@ pub fn render_gate_stability_markdown(out: &GateStabilityOutput) -> String {
         for line in render_axis(&s.distance) {
             md.push_str(&line);
             md.push('\n');
+        }
+        // i144 T3 — the census line, SILENT-WHEN-CLEAN: a red names the
+        // saturated surface; a clean surface renders nothing.
+        if let Some(red) = &s.census_red {
+            md.push_str(&format!("⚠ i144 census red ({}): {red}\n", s.suite));
         }
         md.push('\n');
     }
@@ -1034,6 +1081,7 @@ mod tests {
             eval_n: eval.len(),
             score: axis_cell("score", &cal_dense(), &eval, &opts),
             distance: axis_cell("distance", &cal_dense(), &eval, &opts),
+            census_red: None,
         };
         let meta = GateStabilityMeta {
             date_utc: "fixed".to_string(),

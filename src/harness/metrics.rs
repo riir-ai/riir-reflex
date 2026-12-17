@@ -1627,3 +1627,127 @@ pub fn wilson95(k: usize, n: usize) -> (f64, f64) {
     let half = z / denom * ((p * (1.0 - p) / n as f64 + z2 / (4.0 * n as f64 * n as f64)).sqrt());
     ((center - half).max(0.0), (center + half).min(1.0))
 }
+
+// ── Issue 144 T3 — the margin-resolution census (report-only) ──────────
+// The companion-note law (rethink Research 032): rank/threshold on score
+// DIFFERENCES (the margin surface), never post-temperature probabilities.
+// The residual is a CENSUS: over the same rows, read the published
+// probability surface against the margin surface JOINTLY — per-pair rank
+// concordance among jointly-resolved pairs, per-surface resolution, and
+// the unique-value tail support (the percentile floor discipline: a row
+// carries individual rank information only when its value is unique).
+
+/// One census cell over a published probability surface vs its margin
+/// surface (same rows, aligned). All fields are disclosures; the red law
+/// is [`Self::is_red`].
+#[derive(Debug, Clone, Serialize)]
+pub struct MarginResolutionCensus {
+    /// Share of pairs the probability surface orders distinctly (f32).
+    pub prob_resolved: f64,
+    /// Share of pairs the margin surface orders distinctly (f32).
+    pub margin_resolved: f64,
+    /// Rank concordance over JOINTLY-RESOLVED pairs (both surfaces strict):
+    /// the fraction ordered the same direction. `None` when no pair is
+    /// jointly resolved (full tie collapse) — disclosed as absence, NEVER
+    /// counted as agreement.
+    pub concordance: Option<f64>,
+    /// Rows whose probability is UNIQUE in the surface — the rows that
+    /// carry individual rank information (99 ties + 1 outlier → 1, not
+    /// 100; the percentile floor discipline).
+    pub tail_support: usize,
+    /// The reds, named (`probability-saturation` /
+    /// `rank-inversion`). Empty = clean (the census line is silent).
+    pub reds: Vec<&'static str>,
+}
+
+impl MarginResolutionCensus {
+    /// The pre-registered red law (i144 T3, bars fixed before any run):
+    /// - `probability-saturation`: the probability surface resolved
+    ///   meaningfully less than the margin surface (gap > 0.05) —
+    ///   probabilities pinned into tie groups while margins stay alive.
+    /// - `rank-inversion`: both surfaces resolved enough to measure
+    ///   (concordance is `Some`) and the jointly-resolved ranks DISAGREE
+    ///   (concordance < 0.9) — margins resolved yet flipping picks.
+    ///
+    /// Resolution numbers alone are NOT the red: independently-counted
+    /// resolutions read (1, 1) on a fully rank-inverted surface (the
+    /// [1,2,3] vs [.9,.5,.1] defect the review caught).
+    #[must_use]
+    pub fn is_red(&self) -> bool {
+        if self.prob_resolved + 0.05 < self.margin_resolved {
+            return true;
+        }
+        match self.concordance {
+            Some(c) => c < 0.9,
+            None => false,
+        }
+    }
+}
+
+/// The census over aligned `probs` (published confidences) and `margins`
+/// (the margin surface the engine ranks on — pre-temperature scores /
+/// logits). `None` on empty/mismatched/non-finite input (scanned first,
+/// nothing written).
+#[must_use]
+pub fn margin_resolution_census(probs: &[f32], margins: &[f32]) -> Option<MarginResolutionCensus> {
+    if probs.is_empty() || probs.len() != margins.len() {
+        return None;
+    }
+    if probs.iter().any(|p| !p.is_finite()) || margins.iter().any(|m| !m.is_finite()) {
+        return None;
+    }
+    let n = probs.len();
+    let mut total = 0u64;
+    let mut prob_resolved = 0u64;
+    let mut margin_resolved = 0u64;
+    let mut joint = 0u64;
+    let mut concordant = 0u64;
+    for i in 0..n {
+        for j in (i + 1)..n {
+            total += 1;
+            let p_ord = probs[i].total_cmp(&probs[j]);
+            let m_ord = margins[i].total_cmp(&margins[j]);
+            if p_ord != std::cmp::Ordering::Equal {
+                prob_resolved += 1;
+            }
+            if m_ord != std::cmp::Ordering::Equal {
+                margin_resolved += 1;
+            }
+            if p_ord != std::cmp::Ordering::Equal && m_ord != std::cmp::Ordering::Equal {
+                joint += 1;
+                if p_ord == m_ord {
+                    concordant += 1;
+                }
+            }
+        }
+    }
+    let total_f = total as f64;
+    // Tail support: rows whose probability is unique in the surface (no
+    // other row shares the value) — only those carry individual rank
+    // information.
+    let tail_support = (0..n)
+        .filter(|&i| {
+            (0..n).all(|j| j == i || probs[i].total_cmp(&probs[j]) != std::cmp::Ordering::Equal)
+        })
+        .count();
+    let concordance = if joint == 0 {
+        None
+    } else {
+        Some(concordant as f64 / joint as f64)
+    };
+    let cell = MarginResolutionCensus {
+        prob_resolved: prob_resolved as f64 / total_f,
+        margin_resolved: margin_resolved as f64 / total_f,
+        concordance,
+        tail_support,
+        reds: Vec::new(),
+    };
+    let mut reds = Vec::new();
+    if cell.prob_resolved + 0.05 < cell.margin_resolved {
+        reds.push("probability-saturation");
+    }
+    if matches!(cell.concordance, Some(c) if c < 0.9) {
+        reds.push("rank-inversion");
+    }
+    Some(MarginResolutionCensus { reds, ..cell })
+}

@@ -297,96 +297,110 @@ fn i144_t2_frozen_paired_gate() {
 }
 
 // ── Issue 144 T3 — the margin-resolution census (report-only) ──────────
-// The companion-note residual: jina independently arrived at the
-// margin-over-saturation law (rank/threshold on score DIFFERENCES, never
-// post-temperature probabilities); the engine's pairwise-margin term
-// carries the measured reason. The residual is a CENSUS, not a lever:
-// rank-concordance between margin-ranked and probability-ranked
-// confidences over the published confidence fields, with tail support
-// disclosed per the percentile floor discipline (support ≥
-// THIN_SUPPORT_FLOOR — the engine's own thin-slice law; a percentile
-// computed over less support is the max in disguise).
+// The helper lives in `src/harness/metrics.rs` (the shared home the
+// harness wiring consumes); this cell pins its GATES. The review
+// correction (codex-d069d9da0ebf@m3, 07:07Z) is pinned here: resolution
+// numbers alone read (1,1) on a fully rank-inverted surface, so the RED
+// law carries the JOINT rank concordance (over jointly-resolved pairs,
+// ties excluded — disclosed, never agreement), and the tail support
+// counts UNIQUE probabilities (99 ties + 1 outlier → support 1, not
+// 100). Gates: reversed ranks, partial ties, thin tail, saturation.
 
-/// The census math (report-only, deterministic) — the companion-note
-/// law: rank/threshold on score DIFFERENCES (the margin surface, the
-/// engine's pairwise term), never post-temperature probabilities. The
-/// residual the note names is SATURATION: a fitted temperature can pin
-/// the published probabilities into f32 tie groups (the fit-corner
-/// saturation the substrate's `W_MIN` guard exists for) while the
-/// margin/logit surface stays fully resolved. The census reads BOTH
-/// resolutions over the same rows:
-///
-/// - `prob_resolved` — the share of pairs the published probability
-///   surface orders distinctly (f32).
-/// - `margin_resolved` — the same share on the margin/logit surface.
-/// - **RED = `prob_resolved` ≪ `margin_resolved`** — probabilities
-///   saturated, margins alive: the surface where probability-ranked
-///   picks are tie-noise and margin-ranked picks carry the information.
-/// - `tail_support` — rows outside the f32 tie groups of the probability
-///   surface; below the thin-slice floor the census discloses support
-///   instead of a percentile-shaped claim.
-fn margin_resolution_census(probs: &[f32], logits: &[f64]) -> Option<(f64, f64, usize)> {
-    if probs.len() != logits.len() || probs.len() < 2 {
-        return None;
-    }
-    let n = probs.len();
-    let resolved = |xs: &[f32]| -> f64 {
-        let mut total = 0u64;
-        let mut distinct = 0u64;
-        for i in 0..xs.len() {
-            for j in (i + 1)..xs.len() {
-                total += 1;
-                if xs[i].total_cmp(&xs[j]) != std::cmp::Ordering::Equal {
-                    distinct += 1;
-                }
-            }
-        }
-        if total == 0 {
-            1.0
-        } else {
-            distinct as f64 / total as f64
-        }
-    };
-    let prob_resolved = resolved(probs);
-    let logits32: Vec<f32> = logits.iter().map(|&z| z as f32).collect();
-    let margin_resolved = resolved(&logits32);
-    let tail = (0..n)
-        .filter(|&i| {
-            (0..n).any(|j| i != j && probs[i].total_cmp(&probs[j]) != std::cmp::Ordering::Equal)
-        })
-        .count();
-    Some((prob_resolved, margin_resolved, tail))
+use riir_reflex::harness::metrics::margin_resolution_census;
+
+/// The review's own counter-example, as a gate: margins [1,2,3] vs probs
+/// [.9,.5,.1] — every pair resolved on BOTH surfaces (the old independent
+/// counts read (1,1)) yet every rank REVERSED. The joint concordance
+/// reads 0.0 and the red names it. This gate is the correction.
+#[test]
+fn i144_t3_reversed_ranks_red() {
+    let cell = margin_resolution_census(&[0.9, 0.5, 0.1], &[1.0, 2.0, 3.0]).expect("fixture");
+    assert!(
+        (cell.prob_resolved - 1.0).abs() < 1e-9 && (cell.margin_resolved - 1.0).abs() < 1e-9,
+        "the fixture must be fully resolved on both surfaces (the old blind spot)"
+    );
+    assert_eq!(
+        cell.concordance,
+        Some(0.0),
+        "every rank reversed → concordance 0"
+    );
+    assert!(cell.is_red(), "rank inversion must red");
+    assert_eq!(cell.reds, vec!["rank-inversion"]);
 }
 
+/// Partial ties: the tied pair is EXCLUDED from the concordance (a tie
+/// carries no rank information — disclosed via the resolution fractions,
+/// never counted as agreement), and the tail support counts UNIQUE
+/// values (the review's 99+1 → 1 correction).
 #[test]
-fn i144_t3_margin_resolution_census() {
+fn i144_t3_partial_ties_and_unique_tail() {
+    let cell = margin_resolution_census(&[0.5, 0.5, 0.9], &[1.0, 2.0, 3.0]).expect("fixture");
+    assert!(
+        (cell.prob_resolved - 2.0 / 3.0).abs() < 1e-9,
+        "two resolved pairs of three (the tied pair excluded): prob_resolved {}",
+        cell.prob_resolved
+    );
+    assert_eq!(
+        cell.concordance,
+        Some(1.0),
+        "the one jointly-resolved pair agrees"
+    );
+    assert_eq!(
+        cell.tail_support, 1,
+        "99 ties + 1 outlier → support 1 (not 100)"
+    );
+    // And the saturation arm still sees the collapsed surface:
+    assert!(
+        cell.is_red(),
+        "a 2/3-tied probability surface reds on resolution collapse"
+    );
+}
+
+/// Thin tail: a sub-floor unique support is DISCLOSED (the field), never
+/// a percentile-shaped claim (the engine's THIN_SUPPORT_FLOOR law).
+#[test]
+fn i144_t3_thin_tail_disclosed() {
     const SUPPORT_FLOOR: usize = 16; // riir_reflex::engine::THIN_SUPPORT_FLOOR
-    const RED_GAP: f64 = 0.05; // the red bar: prob_resolved + GAP < margin_resolved
+    let (cal, _test) = frozen_corpus(64);
+    // Quantize to 1 decimal: 32 rows collapse into few distinct values,
+    // the unique-count lands far under the floor (the real thin-tail
+    // shape — ties carry no individual rank information).
+    let probs: Vec<f32> = cal.iter().map(|r| (r.0 * 10.0).round() / 10.0).collect();
+    let margins: Vec<f32> = probs.iter().map(|&p| (p - 0.5).abs()).collect();
+    let cell = margin_resolution_census(&probs, &margins).expect("fixture");
+    assert!(
+        cell.tail_support < SUPPORT_FLOOR,
+        "thin fixture must disclose sub-floor support (got {})",
+        cell.tail_support
+    );
+}
+
+/// Saturation: the fit-corner temperature (the W_MIN corner) pins the
+/// published probabilities into f32 tie groups (prob_resolved → 0, no
+/// jointly-resolved pairs → concordance None = disclosed absence, never
+/// agreement) while the margin surface stays fully resolved → RED names
+/// `probability-saturation`. Report-only: the red never gates.
+#[test]
+fn i144_t3_saturation_red() {
+    const RED_GAP: f64 = 0.05;
     let (cal, _test) = frozen_corpus(2048);
     let raw: Vec<f32> = cal.iter().map(|r| r.0).collect();
-    let logits: Vec<f64> = raw
+    let logits: Vec<f32> = raw
         .iter()
-        .map(|&p| (f64::from(p) / (1.0 - f64::from(p))).ln())
+        .map(|&p| (f64::from(p) / (1.0 - f64::from(p))).ln() as f32)
         .collect();
 
-    // Surface 1 — the T=1 published probabilities: healthy (both
-    // surfaces resolved; no red).
-    let (pr, mr, tail) = margin_resolution_census(&raw, &logits).expect("non-empty");
-    let red_healthy = pr + RED_GAP < mr;
-    println!(
-        "i144 T3 census: raw prob_resolved={:.4} margin_resolved={:.4} tail={} RED={}",
-        pr, mr, tail, red_healthy
+    // Healthy: T = 1 published probabilities vs the margin surface —
+    // monotone map → full concordance, no red.
+    let healthy = margin_resolution_census(&raw, &logits).expect("fixture");
+    assert_eq!(
+        healthy.concordance,
+        Some(1.0),
+        "the raw surface IS the margin map"
     );
-    assert!(
-        pr > 0.99 && mr > 0.99,
-        "healthy surface must be fully resolved"
-    );
-    assert!(!red_healthy, "the healthy surface must not red");
+    assert!(!healthy.is_red(), "healthy surface must not red");
 
-    // Surface 2 — the SATURATED posture: a fit-corner temperature (the
-    // W_MIN guard's named corner) flattens the published probabilities
-    // into f32 tie groups while the margin surface stays resolved — the
-    // exact signature the census exists to name.
+    // Saturated: T = 1e9 flattens probabilities into tie groups.
     let t_sat = 1.0e9f64;
     let sat_probs: Vec<f32> = raw
         .iter()
@@ -395,21 +409,17 @@ fn i144_t3_margin_resolution_census() {
             1.0 / (1.0 + (-z).exp()) as f32
         })
         .collect();
-    let (pr_s, mr_s, tail_s) = margin_resolution_census(&sat_probs, &logits).expect("non-empty");
-    let red_saturated = pr_s + RED_GAP < mr_s;
-    println!(
-        "i144 T3 census: saturated(T=1e9) prob_resolved={:.4} margin_resolved={:.4} tail={} RED={}",
-        pr_s, mr_s, tail_s, red_saturated
-    );
+    let sat = margin_resolution_census(&sat_probs, &logits).expect("fixture");
     assert!(
-        red_saturated,
-        "the saturated fixture must red (prob {pr_s} vs margin {mr_s})"
+        sat.prob_resolved + RED_GAP < sat.margin_resolved,
+        "the fixture must collapse the probability surface (prob {} vs margin {})",
+        sat.prob_resolved,
+        sat.margin_resolved
     );
-    assert!(
-        tail_s < SUPPORT_FLOOR,
-        "the saturated surface's alive tail must be sub-floor ({tail_s}) — disclose, never a percentile claim"
+    assert_eq!(
+        sat.concordance, None,
+        "full tie collapse → concordance None (absence)"
     );
-    // The red NEVER gates: report-only (the census prints; nothing
-    // demotes from here — the assertion above pins the FIXTURE's red,
-    // the instrument's behavior on real surfaces is a print).
+    assert!(sat.is_red(), "saturation must red");
+    assert_eq!(sat.reds, vec!["probability-saturation"]);
 }

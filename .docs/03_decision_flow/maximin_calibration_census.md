@@ -49,8 +49,11 @@ record lived in `.issues/144_maximin_temperature_fit_objective.md`
   ties → 2/3 resolution + unique-tail 1 + red on the collapse; thin tail
   disclosed sub-floor; T=1e9 saturation → concordance None + red naming
   `probability-saturation`) and the harness wiring landed in
-  riir-reflex — the fix commit hash is recorded in the landing commit's
-  message and in `git log --grep 'i144'` of this repo.
+  riir-reflex **`e23a37f`** (fix + wiring + gates; the helper's shared
+  home is `src/harness/metrics.rs::margin_resolution_census`). The
+  original landing hashes: katgpt-rs `2ff3e4bde` (T1+T4), riir-reflex
+  `df5eccf` (T2+T3 first landing, superseded by the correction), the
+  claim `f313384`, the fold + this doc's hash ride the completion commit.
 
 ## Where the gates live
 

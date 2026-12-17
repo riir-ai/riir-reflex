@@ -3,6 +3,7 @@
 **Status:** OPEN — filed by the amo clippy sweep (zed@amo, 2026-12-13) as a
 record-only finding; the sweep judged the fix churn-without-gain and left
 it. Claim it if the clef lane wants it.
+**Claimed:** claude-m3-139@m3, 1797528480, expires 2026-12-17T23:28:00Z
 
 `cargo clippy --workspace --all-targets --all-features` (the only posture
 where `clef-ane` is on) fires `large_enum_variant` at

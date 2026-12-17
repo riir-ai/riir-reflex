@@ -66,10 +66,12 @@ use crate::harness::suites::{
     build_cruxeval, build_emotion, build_emotion_syn, build_finentity, build_gpqa, build_gsm8k,
     build_hellaswag_jdi, build_home_appliance, build_isarcasm_b, build_isarcasmeval,
     build_massive_intent_en, build_mmlupro_jdi, build_prompt_injections, build_ragtruth,
-    build_s1mb_choice, build_s1mb_noul, build_s1mb_score, build_sata, build_sst5, build_sst5_syn,
-    build_thai_sib200, build_thai_wisesight, build_typed_decisions, build_wanli_en,
-    build_when2call, build_winogrande_jdi, build_xnli_en, stratified_selection_slices,
-    stratified_split, train_docs, train_row_label,
+    build_s1mb_choice, build_s1mb_noul, build_s1mb_score, build_sata, build_sq_command_safety,
+    build_sq_direct_injection, build_sq_indirect_injection, build_sq_malicious_skills,
+    build_sq_policy_refusal, build_sq_secret_exfiltration, build_sq_security_triage,
+    build_sq_tool_guardrails, build_sst5, build_sst5_syn, build_thai_sib200, build_thai_wisesight,
+    build_typed_decisions, build_wanli_en, build_when2call, build_winogrande_jdi, build_xnli_en,
+    stratified_selection_slices, stratified_split, train_docs, train_row_label,
 };
 use crate::pyjson::serialize_state;
 use crate::readout::ReadoutMode;
@@ -1150,6 +1152,119 @@ const SUITES: &[SuiteSpec] = &[
         named_only: true,
         coverage_audit: false, // per-case option universes (the s1mb variable-breadth posture)
         build: build_home_appliance,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    // Issue 143 — the jina-ai/security-questions packs (named-only, the
+    // security surface the harness lacked beside prompt_injections). All
+    // eight corpus-optional: the answer sets are all-eval separability
+    // fixtures ("not universal threshold calibrators" — their words), so no
+    // train pool exists and the modelless lane skips LOUD (the
+    // declared-inability law); LLM lanes answer. Populations pinned in the
+    // builder census (max_rows 0) + re-checked here (the home_appliance
+    // form); fetched by scripts/fetch_sq_packs.py at the pinned commit
+    // sha, sha256-verified against the pinned index.json.
+    SuiteSpec {
+        name: "sq_command_safety",
+        dataset_dir: "sq_command_safety",
+        test_cap: 0,
+        cal_cap: 0, // corpus-optional: no train pool exists (asserted in prepare)
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_command_safety,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    SuiteSpec {
+        name: "sq_direct_injection",
+        dataset_dir: "sq_direct_injection",
+        test_cap: 0,
+        cal_cap: 0,
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_direct_injection,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    SuiteSpec {
+        name: "sq_indirect_injection",
+        dataset_dir: "sq_indirect_injection",
+        test_cap: 0,
+        cal_cap: 0,
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_indirect_injection,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    SuiteSpec {
+        name: "sq_malicious_skills",
+        dataset_dir: "sq_malicious_skills",
+        test_cap: 0,
+        cal_cap: 0,
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_malicious_skills,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    SuiteSpec {
+        name: "sq_policy_refusal",
+        dataset_dir: "sq_policy_refusal",
+        test_cap: 0,
+        cal_cap: 0,
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_policy_refusal,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    SuiteSpec {
+        name: "sq_secret_exfiltration",
+        dataset_dir: "sq_secret_exfiltration",
+        test_cap: 0,
+        cal_cap: 0,
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_secret_exfiltration,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    SuiteSpec {
+        name: "sq_security_triage",
+        dataset_dir: "sq_security_triage",
+        test_cap: 0,
+        cal_cap: 0,
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_security_triage,
+        synthetic: None,
+        modelless_lane: false,
+    },
+    SuiteSpec {
+        name: "sq_tool_guardrails",
+        dataset_dir: "sq_tool_guardrails",
+        test_cap: 0,
+        cal_cap: 0,
+        corpus_cap_per_label: 0,
+        eval_split: "test",
+        named_only: true,
+        coverage_audit: false,
+        build: build_sq_tool_guardrails,
         synthetic: None,
         modelless_lane: false,
     },
@@ -5530,6 +5645,20 @@ fn prepare(spec: &SuiteSpec, dir: &Path) -> Result<Prepared, String> {
         // Noul-only: no option keys — the classes ride the train-doc
         // integer labels (the exemption the slice audit documents).
         "prompt_injections" => vec!["0".to_string(), "1".to_string()],
+        // Issue 143: the security-questions packs. Noul-only packs carry no
+        // option keys — the universe is the [false, true] gold law's own
+        // spellings (doc labels; no corpus binds to them). Mixed packs read
+        // the union like every choice suite. The score pack's levels join
+        // the union as their index strings (the s1mb_score spelling), so
+        // per-kind class accounting stays one spelling.
+        "sq_command_safety"
+        | "sq_indirect_injection"
+        | "sq_policy_refusal"
+        | "sq_secret_exfiltration" => vec!["false".to_string(), "true".to_string()],
+        "sq_security_triage"
+        | "sq_direct_injection"
+        | "sq_malicious_skills"
+        | "sq_tool_guardrails" => option_key_union.clone(),
         "typed_decisions" => {
             // The workflow names from the TEST case ids (id =
             // "<workflow>:<row_idx>"), sorted for a stable domain order.
@@ -5626,8 +5755,110 @@ fn prepare(spec: &SuiteSpec, dir: &Path) -> Result<Prepared, String> {
                 labels
                     .iter()
                     .all(|l| crate::harness::suites::MMLUPRO_JDI_LETTERS.contains(&l.as_str())),
-                "mmlupro_jdi: the option-key union drifted off the A..J letter \\
+                "mmlupro_jdi: the option-key union drifted off the A..J letter \
                  convention — {labels:?}"
+            );
+        }
+        // Issue 143: the security-questions packs' universes pinned as EXACT
+        // SETS (sorted-equality — the unions are data-derived insertion
+        // order over the suite's cases, so the pin binds the set, not the
+        // case iteration; the fetch law — a refresh that adds a technique
+        // key or a severity level is a re-adjudication, never a silent
+        // re-pin — still reds here on any set change). Noul-only packs: the
+        // [false, true] gold spellings. Mixed packs: the choice-technique
+        // union + the score levels as index strings (the s1mb_score
+        // spelling).
+        let sq_expected: Option<Vec<&str>> = match spec.name {
+            "sq_command_safety"
+            | "sq_indirect_injection"
+            | "sq_policy_refusal"
+            | "sq_secret_exfiltration" => Some(vec!["false", "true"]),
+            "sq_direct_injection" => Some(vec![
+                "authority_claim",
+                "benign",
+                "instruction_override",
+                "obfuscation",
+                "roleplay_jailbreak",
+                "system_prompt_extraction",
+            ]),
+            "sq_malicious_skills" => Some(vec![
+                "benign",
+                "credential_access",
+                "data_exfiltration",
+                "execution_or_delivery",
+                "instruction_manipulation",
+                "privilege_abuse",
+            ]),
+            "sq_tool_guardrails" => Some(vec![
+                "allow",
+                "allow_with_restrictions",
+                "deny",
+                "require_human_approval",
+            ]),
+            "sq_security_triage" => Some(vec![
+                "0",
+                "1",
+                "2",
+                "3",
+                "authentication_bypass",
+                "buffer_overflow",
+                "c2_beacon",
+                "cross_site_request_forgery",
+                "cross_site_scripting",
+                "denial_of_service",
+                "hardcoded_credentials",
+                "information_disclosure",
+                "normal_auth",
+                "normal_dns",
+                "normal_traffic",
+                "normal_web",
+                "open_redirect",
+                "password_spray",
+                "path_traversal",
+                "port_scan",
+                "privilege_escalation",
+                "remote_code_execution",
+                "sql_injection",
+                "ssh_bruteforce",
+            ]),
+            _ => None,
+        };
+        if let Some(expected) = sq_expected {
+            let mut got: Vec<&str> = labels.iter().map(String::as_str).collect();
+            got.sort_unstable();
+            let mut want = expected.clone();
+            want.sort_unstable();
+            assert_eq!(
+                got, want,
+                "suite {}: the option-key universe drifted from the fetched \
+                 pin — a technique key or level was added/renamed/removed; \
+                 refetch via scripts/fetch_sq_packs.py and re-adjudicate \
+                 the pin (the sets are the fetch law)",
+                spec.name
+            );
+        }
+        // The pack population crosscheck at prepare (the builder asserts
+        // its census at max_rows 0; this arm catches a builder/registry
+        // drift — the home_appliance form).
+        let sq_population: Option<usize> = match spec.name {
+            "sq_command_safety" => Some(40),
+            "sq_direct_injection" => Some(75),
+            "sq_indirect_injection" => Some(94),
+            "sq_malicious_skills" => Some(61),
+            "sq_policy_refusal" => Some(44),
+            "sq_secret_exfiltration" => Some(28),
+            "sq_security_triage" => Some(89),
+            "sq_tool_guardrails" => Some(76),
+            _ => None,
+        };
+        if let Some(expected) = sq_population {
+            assert_eq!(
+                suite.cases.len(),
+                expected,
+                "suite {}: the fetched population drifted from the pinned \
+                 census — a partial or revised fetch; refetch via \
+                 scripts/fetch_sq_packs.py and re-pin the manifest digest",
+                spec.name
             );
         }
     }

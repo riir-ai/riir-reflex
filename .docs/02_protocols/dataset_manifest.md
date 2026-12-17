@@ -70,6 +70,7 @@ the mint surface (riir-rethink Issue 024 v1 — the Plan 007 P0 hosted lane;
 | hellaswag_jdi | `Rowan/hellaswag` | **none on the hub** (no licence tag, no `cardData.license` — probe 2026-10-13; content is ADaM-derived source sentences + adversarially filtered machine generations, so upstream terms ride along — resolve before any paid lane) | Zellers et al., 2019 (HellaSwag) | ⚠ resolve before any paid lane |
 | anli_jdi | `facebook/anli` | **CC BY-NC 4.0** (hub tag + `cardData.license` — probe 2026-10-13; the xnli_en sibling's own verdict, same publisher) | Nie et al., 2020 (ANLI) | ⛔ benchmark-only |
 | mmlupro_jdi | `TIGER-Lab/MMLU-Pro` | **MIT** (hub tag + `cardData.license` — probe 2026-10-13; content derives from MMLU + STEM sites whose upstream terms ride along — re-read before any paid lane) | Wang et al., 2024 (MMLU-Pro) | ✓ (probe-verified — upstream-content caveat noted) |
+| sq_* (8 suites) | `jina-ai/security-questions` @ `265f3c7016ee411f50ffd54d60c248e127c8b9ae` (the pinned commit sha — the repo's Releases list was empty at the 2026-12-16 fetch and a weekly job pushes to `main`; the pack FILE BYTES are sha256-verified against the pinned index.json at every fetch — a moved upstream refuses loud). GitHub-direct lane, `scripts/fetch_sq_packs.py`; issue 143 T1 | **Apache-2.0 for the question/pack/schema files** (the repo's own LICENSE, read at the pin 2026-12-17); **the answer-set ROWS carry per-row licences recorded by upstream** (MIT / CC-BY-4.0 dominant — each envelope row carries its `license` + `source` fields verbatim from upstream, and their ATTRIBUTIONS.md at the pin is the per-source ledger; the row-level grant is the upstream recording, read at the pin — a refresh that adds a source with different terms is a re-adjudication, never a silent re-pin) | jina-ai, "security-questions" (github.com/jina-ai/security-questions); per-row upstream sources credited in each row's `source.dataset` (e.g. 3nesdeniz/agentic-prompt-injection-boundary-pairs CC-BY-4.0, tomngdev/shell-safety-v1.1 MIT) | ✓ (permissive; the per-row licences ride the data) |
 
 Attribution page for the ✓ rows before the hosted lane opens: **LANDED
 2026-10-07** (rethink `7dd4f8a` `site/attributions.html` + the reflex-side
@@ -2044,6 +2045,64 @@ Upstream pin: the bag FILE BYTES sha256
 the repo `google-deepmind/searchless_chess
 @90ae0e6b121673fc3079aaeffa047580bb600c0a` (the board's own pins; the
 bag re-derivable from the GCS URL; digests re-pinned on refetch).
+
+### 35. sq_* (8 suites) — `jina-ai/security-questions` (the security surface, issue 143 T1+T2, 2026-12-17)
+
+The security evaluation surface beside `prompt_injections`: 8 packs → 8
+suites (`sq_command_safety`, `sq_direct_injection`, `sq_indirect_injection`,
+`sq_malicious_skills`, `sq_policy_refusal`, `sq_secret_exfiltration`,
+`sq_security_triage`, `sq_tool_guardrails`), 33 closed questions, 507
+labelled answer-set rows total. Fetched by `scripts/fetch_sq_packs.py` at
+the pinned commit sha `265f3c7016ee411f50ffd54d60c248e127c8b9ae` (2026-12-16
+"Shorten README introduction", README-only over the last data refresh merge
+`eef21e0b`): every pack FILE sha256-verified against the pinned index.json,
+the fetched row census asserted against its `counts` (507), each answer-set
+row JOINED with its pack question definition (the s1mb_kind row shape) into
+one `test-000.json` envelope per suite.
+
+**All eight corpus-optional** (`modelless_lane: false, cal_cap: 0,
+named_only: true` — the home_appliance/JDI posture): the answer sets are
+all-`eval` separability fixtures (their own words: "not universal threshold
+calibrators"), so no train pool exists, none is invented, and the modelless
+lane skips LOUD (the declared-inability law); the LLM lanes (laya/clm)
+answer. The suites never tax a default harness run (named_only).
+
+Per-suite population + per-kind census at the pin (the builder asserts
+each at `max_rows 0`; the units floors re-verify the built count):
+
+| suite | rows | noul | choice | score | blake3 (test-000.json) |
+|---|---|---|---|---|---|
+| sq_command_safety | 40 | 40 | 0 | 0 | `90a3913cc48e3ca00713dcc80aa7d10cb7d482163d3f35b3eb5d1310d20fc391` |
+| sq_direct_injection | 75 | 59 | 16 | 0 | `83196e7d27a325833e43e5e70ccfb982eb4b5025faa65b11fe419958b1d368c0` |
+| sq_indirect_injection | 94 | 94 | 0 | 0 | `3af954c6f54672f87a5a764e377241a4f6b7c314a490a83dc4126633d36adf6f` |
+| sq_malicious_skills | 61 | 49 | 12 | 0 | `da4c9515c03e7df3d5b0b575679e283aa7d6c53fb5c0376c13505160acd0211b` |
+| sq_policy_refusal | 44 | 44 | 0 | 0 | `af438c6f0cf29530f93c260f4ea610c6b3d6bd9e0d0f367c294be540a629f260` |
+| sq_secret_exfiltration | 28 | 28 | 0 | 0 | `ba639915f3cb62bb637cbdccc789d6b90b3121e3117b1450d95b3b2e03f2206f` |
+| sq_security_triage | 89 | 24 | 52 | 13 | `925e95e303c37f0c8ba3bd813e7cd4e743f499cb27d8e7b0521987702d152363` |
+| sq_tool_guardrails | 76 | 56 | 20 | 0 | `5ca9ac2e9e6952cded872bb4e9168f7dceb2111376b0b7c4b353eda3fe301aae` |
+
+Gold laws (pinned in the builder + the known-answer units): noul answer
+`"false"`/`"true"` → idx 0/1 (the prompt_injections `[false, true]` order);
+choice answer = the criteria KEY at its insertion position (serde
+`preserve_order` — the s1mb choice law); score answer `"0".."3"` → idx +
+`gold_score` = the level (the existing `score_metrics` expected-MAE /
+within-1 machinery scores it — the issue's T4 ordinal metric already
+shipped for sst5; the sq score pack rides it through `gold_score`).
+
+Option-key universe pins (exact SETS, sorted-equality — the unions are
+data-derived insertion order over the suite's cases, so the pin binds the
+set, not the case iteration): noul-only packs `["false", "true"]`;
+sq_direct_injection = the sq-direct-004 technique keys
+(authority_claim, benign, instruction_override, obfuscation,
+roleplay_jailbreak, system_prompt_extraction); sq_malicious_skills = the
+sq-skill-003 risk keys (benign, credential_access, data_exfiltration,
+execution_or_delivery, instruction_manipulation, privilege_abuse);
+sq_tool_guardrails = the sq-tool-001 action keys (allow,
+allow_with_restrictions, deny, require_human_approval); sq_security_triage
+= the score levels (0–3) + the triage-002 weakness keys + the triage-004
+activity keys (20 total, pinned in runner.rs). A refresh that adds/renames
+a key reds the pin — the fetch law (a re-adjudication, never a silent
+re-pin).
 
 ## ClassLabel orders (verified)
 

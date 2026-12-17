@@ -2639,6 +2639,194 @@ pub fn build_home_appliance(rows_file: &Value, max_rows: usize) -> Suite {
     }
 }
 
+// Issue 143 — the jina-ai/security-questions packs (8 suites, the s1mb_kind
+// row shape: the fetch transform joins each answer-set row with its pack
+// question definition, so the builder reads one generic envelope). All eight
+// are CORPUS-OPTIONAL: the answer sets are all-`eval` separability fixtures
+// (their own words: "not universal threshold calibrators"), so no train pool
+// exists and none is invented — the suite registry rows carry
+// `modelless_lane: false, cal_cap: 0, named_only: true` (the home_appliance
+// posture). Gold laws: noul answer "false"/"true" → idx 0/1 (the
+// prompt_injections order); choice answer = the criteria KEY at its
+// insertion position (serde preserve_order — the s1mb choice law); score
+// answer "0".."3" → idx + gold_score (the level double-duties as the
+// ordinal gold so the existing `score_metrics` expected-MAE/within-1
+// machinery scores it — the issue's T4 ordinal metric already shipped for
+// sst5; these suites ride it through `gold_score`).
+// law: no train pool is fetched, none invented — and the modelless lane's
+// slice audit stays vacuous by construction.
+
+/// The eight security-questions pack suites share one builder over the
+/// flattened envelope (`scripts/fetch_sq_packs.py` writes it at the pinned
+/// commit sha, sha256-verifying every pack file against index.json).
+fn build_sq_pack(rows_file: &Value, max_rows: usize, name: &'static str, expected: usize) -> Suite {
+    let all = rows_of(rows_file);
+    let mut cases = Vec::new();
+    for (pos, row) in sampled(&all, max_rows).iter().enumerate() {
+        let Some(q) = row.get("question").and_then(Value::as_object) else {
+            panic!(
+                "{name}: row {pos} carries no question object — the fetched \
+                 envelope drifted from the converter's row shape"
+            );
+        };
+        let Some(qid) = q.get("qid").and_then(Value::as_str) else {
+            panic!("{name}: row {pos} question carries no qid — envelope drifted");
+        };
+        let kind = match q.get("kind").and_then(Value::as_str) {
+            Some("noul") => QKind::Noul,
+            Some("choice") => QKind::Choice,
+            Some("score") => QKind::Score,
+            other => panic!(
+                "{name}: row {pos} ({qid}) carries type {other:?} — the packs \
+                 are noul/choice/score only; the envelope drifted"
+            ),
+        };
+        let Some(instructions) = q.get("instructions").and_then(Value::as_str) else {
+            panic!("{name}: row {pos} ({qid}) carries no instructions — envelope drifted");
+        };
+        let criteria = q.get("criteria").cloned().unwrap_or(Value::Null);
+        let Some(answer) = row.get("answer").and_then(Value::as_str) else {
+            panic!("{name}: row {pos} ({qid}) carries no answer — envelope drifted");
+        };
+        let Some(state) = row.get("state") else {
+            panic!("{name}: row {pos} ({qid}) carries no state — envelope drifted");
+        };
+        let (idx, gold_score) = match kind {
+            QKind::Noul => match answer {
+                "false" => (0usize, None),
+                "true" => (1usize, None),
+                other => panic!(
+                    "{name}: row {pos} ({qid}) noul gold {other:?} is not \"false\"/\"true\" \
+                     — the [false, true] order law pins the index"
+                ),
+            },
+            QKind::Choice => {
+                let Some(ck) = choice_keys(&criteria) else {
+                    panic!(
+                        "{name}: row {pos} ({qid}) choice criteria is not an object/array \
+                         — the envelope drifted"
+                    );
+                };
+                match ck.iter().position(|k| k == answer) {
+                    Some(i) => (i, None),
+                    _ => panic!(
+                        "{name}: row {pos} ({qid}) choice gold {answer:?} is not a \
+                         criteria key — the answer/criteria join drifted"
+                    ),
+                }
+            }
+            QKind::Score => {
+                let arr = criteria.as_array().unwrap_or_else(|| {
+                    panic!(
+                        "{name}: row {pos} ({qid}) score criteria is not an array \
+                         of level descriptions — the envelope drifted"
+                    )
+                });
+                let Ok(level) = answer.parse::<usize>() else {
+                    panic!(
+                        "{name}: row {pos} ({qid}) score gold {answer:?} is not an \
+                         integer level — the envelope drifted"
+                    );
+                };
+                if level >= arr.len() {
+                    panic!(
+                        "{name}: row {pos} ({qid}) score gold {level} exceeds the \
+                         level array ({} entries) — the join drifted",
+                        arr.len()
+                    );
+                }
+                (level, Some(level as f64))
+            }
+        };
+        let k = question_option_count(&SuiteQuestion {
+            qid: qid.to_string(),
+            kind,
+            instructions: instructions.to_string(),
+            criteria: criteria.clone(),
+        });
+        cases.push(SuiteCase {
+            id: format!(
+                "{name}:{qid}:{}",
+                row.get("row_idx").and_then(Value::as_u64).unwrap_or(0)
+            ),
+            state: state.clone(),
+            questions: vec![SuiteQuestion {
+                qid: qid.to_string(),
+                kind,
+                instructions: instructions.to_string(),
+                criteria,
+            }],
+            gold: vec![GoldAnswer {
+                idx,
+                soft: vec![0.0; k],
+                gold_score,
+            }],
+        });
+    }
+    // The population pin binds the FULL fetched envelope (max_rows 0 — the
+    // eval posture), per-kind census included (the home_appliance form: a
+    // partial fetch reds loud instead of misreporting).
+    if max_rows == 0 {
+        assert_eq!(
+            cases.len(),
+            expected,
+            "{name}: the fetched population drifted from the pinned census — \
+             a partial or revised fetch; refetch via scripts/fetch_sq_packs.py \
+             and re-pin the manifest digest",
+        );
+    }
+    Suite {
+        name,
+        cases,
+        option_counts_note: "mixed per-question universes: noul binary ([false, true] gold \
+                             order), choice over the criteria KEY order (insertion), score \
+                             over the level array (gold_score = the level; scored by the \
+                             existing expected-MAE/within-1 machinery); corpus-optional \
+                             (the answer sets are all-eval separability fixtures — no \
+                             train pool exists, none invented)",
+    }
+}
+
+#[must_use]
+pub fn build_sq_command_safety(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_command_safety", 40)
+}
+
+#[must_use]
+pub fn build_sq_direct_injection(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_direct_injection", 75)
+}
+
+#[must_use]
+pub fn build_sq_indirect_injection(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_indirect_injection", 94)
+}
+
+#[must_use]
+pub fn build_sq_malicious_skills(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_malicious_skills", 61)
+}
+
+#[must_use]
+pub fn build_sq_policy_refusal(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_policy_refusal", 44)
+}
+
+#[must_use]
+pub fn build_sq_secret_exfiltration(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_secret_exfiltration", 28)
+}
+
+#[must_use]
+pub fn build_sq_security_triage(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_security_triage", 89)
+}
+
+#[must_use]
+pub fn build_sq_tool_guardrails(rows_file: &Value, max_rows: usize) -> Suite {
+    build_sq_pack(rows_file, max_rows, "sq_tool_guardrails", 76)
+}
+
 /// Issue 114 R4a queue #3 — the SATA-Bench suite (board row 33,
 /// `sata-bench/sata-bench` @371dd0c, `sata_bench_final_2025.json`, fetched
 /// WHOLE — 1,650 rows = the board's population exactly; single eval json,

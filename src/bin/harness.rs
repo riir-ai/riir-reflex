@@ -418,6 +418,13 @@ fn harness_main() {
     let mut depth_band_l2 = 0.0f32;
     #[cfg(feature = "twt_profile")]
     let mut depth_trough_window = 0usize;
+    // riir-train Plan 484 T0 — the truncation-ceiling probe (`twt_profile`).
+    #[cfg(feature = "twt_profile")]
+    let mut truncation_probe = false;
+    #[cfg(not(feature = "twt_profile"))]
+    let truncation_probe = false;
+    #[cfg(feature = "twt_profile")]
+    let mut trunc_cal_cases = 0usize;
     // Issue 094 T3 — the clef headful conf probe (feature `clef-ane`, macOS).
     #[cfg(all(feature = "clef-ane", target_os = "macos"))]
     let mut clef_conf_probe = false;
@@ -858,6 +865,16 @@ fn harness_main() {
             }
             #[cfg(feature = "twt_profile")]
             "--depth-probe" => depth_probe = true,
+            #[cfg(feature = "twt_profile")]
+            "--truncation-probe" => truncation_probe = true,
+            #[cfg(feature = "twt_profile")]
+            "--trunc-cal-cases" => {
+                i += 1;
+                trunc_cal_cases = args
+                    .get(i)
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or_else(|| die("--trunc-cal-cases needs a number"));
+            }
             #[cfg(feature = "twt_profile")]
             "--depth-max-cases" => {
                 i += 1;
@@ -1633,6 +1650,56 @@ fn harness_main() {
     // `twt_profile`): exclusive early-exit mode, REPORT-ONLY (the issue's
     // posture — no exit-code coupling beyond the loud refusals; a shallow
     // depth is a finding, never a failure).
+    // riir-train Plan 484 T0 — the truncation-ceiling probe: exclusive
+    // mode, REPORT-ONLY (eval cap rides --depth-max-cases).
+    #[cfg(feature = "twt_profile")]
+    if truncation_probe {
+        let topts = runner::TruncationProbeOptions {
+            max_cases: if depth_max_cases == 0 { 100 } else { depth_max_cases },
+            max_cal_cases: if trunc_cal_cases == 0 { 200 } else { trunc_cal_cases },
+        };
+        println!(
+            "harness --truncation-probe: datasets {} · suites {:?} · ≤{} eval / ≤{} cal \
+             case(s)/suite · laya lane (report-only)",
+            opts.datasets_dir.display(),
+            opts.suites,
+            topts.max_cases,
+            topts.max_cal_cases,
+        );
+        let out = match runner::run_truncation_probe(&opts, &topts) {
+            Ok(r) => r,
+            Err(e) => die(&e),
+        };
+        if let Err(e) = std::fs::create_dir_all(&out_dir) {
+            die(&format!("create {}: {e}", out_dir.display()));
+        }
+        let json_path = out_dir.join("truncation_probe.json");
+        let md_path = out_dir.join("TRUNCATION_PROBE.md");
+        let json = serde_json::to_string_pretty(&out).expect("truncation probe serialize");
+        let md = runner::render_truncation_probe_markdown(&out);
+        if let Err(e) = std::fs::write(&json_path, json) {
+            die(&format!("write {}: {e}", json_path.display()));
+        }
+        if let Err(e) = std::fs::write(&md_path, &md) {
+            die(&format!("write {}: {e}", md_path.display()));
+        }
+        print!("{md}");
+        println!(
+            "harness --truncation-probe: DONE — {} suite(s), {} skipped; wrote {} + {}",
+            out.suites.len(),
+            out.skipped.len(),
+            json_path.display(),
+            md_path.display()
+        );
+        return;
+    }
+    #[cfg(not(feature = "twt_profile"))]
+    if truncation_probe {
+        die(
+            "--truncation-probe needs the `twt_profile` feature — rebuild with \
+             --features twt_profile",
+        );
+    }
     #[cfg(feature = "twt_profile")]
     if depth_probe {
         let dopts = runner::DepthProbeOptions {

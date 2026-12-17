@@ -59,42 +59,13 @@ impl<const N: usize, const D: usize> LabelHeads<N, D> {
     #[must_use]
     pub fn fit(rows: &[Vec<[f32; D]>]) -> Self {
         assert_eq!(rows.len(), N, "one row set per domain");
-        let n_docs: usize = rows.iter().map(Vec::len).sum();
-        let steps = (HEAD_EPOCHS * n_docs).max(1) as f32;
-        let mut w = vec![0.0f32; N * D];
+        let views: Vec<Vec<&[f32]>> = rows
+            .iter()
+            .map(|docs| docs.iter().map(|x| x.as_slice()).collect())
+            .collect();
+        let (w, bv) = fit_one_vs_rest(&views, D);
         let mut b = [0.0f32; N];
-        let mut t = 0.0f32;
-        for _ in 0..HEAD_EPOCHS {
-            for (label, docs) in rows.iter().enumerate() {
-                for x in docs {
-                    let lr = HEAD_LR0 * (1.0 - t / steps);
-                    t += 1.0;
-                    let decay = 1.0 - lr * HEAD_L2;
-                    for (d, row) in w.as_chunks_mut::<D>().0.iter_mut().enumerate() {
-                        let bias = &mut b[d];
-                        // Forward: one row dot against the shared doc.
-                        let mut z = *bias;
-                        for (wv, &xv) in row.iter().zip(x.iter()) {
-                            z += wv * xv;
-                        }
-                        // One-vs-rest sigmoid gradient (never softmax). The
-                        // positive slot is −σ(−z), never σ(z) − 1: the latter
-                        // rounds to exactly 0.0 past z ≈ 16.6 in f32 (the
-                        // arXiv:2610.31642 collapse cliff; riir-train Issue 651).
-                        let g = if d == label {
-                            -exact_sigmoid(-z)
-                        } else {
-                            exact_sigmoid(z)
-                        };
-                        let step = lr * g;
-                        for (i, wv) in row.iter_mut().enumerate() {
-                            *wv = *wv * decay - step * x[i];
-                        }
-                        *bias -= step;
-                    }
-                }
-            }
-        }
+        b.copy_from_slice(&bv);
         Self { w, b }
     }
 
@@ -116,6 +87,83 @@ impl<const N: usize, const D: usize> LabelHeads<N, D> {
     #[must_use]
     pub fn blend_term(&self, d: usize, q: &[f32; D], scale: f32) -> f32 {
         0.5 + scale * (exact_sigmoid(self.raw_logit(d, q)) - 0.5)
+    }
+}
+
+/// The shared one-vs-rest fit behind [`LabelHeads::fit`] and
+/// [`DynLabelHeads::fit`]: sequential SGD over the docs in their given
+/// order (grouped by label), fixed epochs, linearly decaying step, L2 decay
+/// folded into each update — no shuffling, no RNG, so a re-fit is
+/// bit-identical. Returns row-major `n_labels × dim` weights + biases.
+fn fit_one_vs_rest(rows: &[Vec<&[f32]>], dim: usize) -> (Vec<f32>, Vec<f32>) {
+    let n = rows.len();
+    let n_docs: usize = rows.iter().map(Vec::len).sum();
+    let steps = (HEAD_EPOCHS * n_docs).max(1) as f32;
+    let mut w = vec![0.0f32; n * dim];
+    let mut b = vec![0.0f32; n];
+    let mut t = 0.0f32;
+    for _ in 0..HEAD_EPOCHS {
+        for (label, docs) in rows.iter().enumerate() {
+            for x in docs {
+                debug_assert_eq!(x.len(), dim, "doc width must match the head width");
+                let lr = HEAD_LR0 * (1.0 - t / steps);
+                t += 1.0;
+                let decay = 1.0 - lr * HEAD_L2;
+                for (d, row) in w.chunks_exact_mut(dim).enumerate() {
+                    let bias = &mut b[d];
+                    // Forward: one row dot against the shared doc.
+                    let mut z = *bias;
+                    for (wv, &xv) in row.iter().zip(x.iter()) {
+                        z += wv * xv;
+                    }
+                    // One-vs-rest sigmoid gradient (never softmax). The
+                    // positive slot is −σ(−z), never σ(z) − 1: the latter
+                    // rounds to exactly 0.0 past z ≈ 16.6 in f32 (the
+                    // arXiv:2610.31642 collapse cliff; riir-train Issue 651).
+                    let g = if d == label {
+                        -exact_sigmoid(-z)
+                    } else {
+                        exact_sigmoid(z)
+                    };
+                    let step = lr * g;
+                    for (i, wv) in row.iter_mut().enumerate() {
+                        *wv = *wv * decay - step * x[i];
+                    }
+                    *bias -= step;
+                }
+            }
+        }
+    }
+    (w, b)
+}
+
+/// Runtime-width sibling of [`LabelHeads`] for probe readouts whose feature
+/// width is only known after a model loads (riir-train Plan 484 T0: refit
+/// heads over an encoder's pooled hidden state at a cut depth). Same fit,
+/// same determinism contract.
+pub struct DynLabelHeads {
+    dim: usize,
+    w: Vec<f32>,
+    b: Vec<f32>,
+}
+
+impl DynLabelHeads {
+    /// Fit one-vs-all heads from per-label rows of width `dim`.
+    #[must_use]
+    pub fn fit(rows: &[Vec<&[f32]>], dim: usize) -> Self {
+        let (w, b) = fit_one_vs_rest(rows, dim);
+        Self { dim, w, b }
+    }
+
+    /// The raw fitted logit for label `d` at query `q`.
+    #[must_use]
+    pub fn raw_logit(&self, d: usize, q: &[f32]) -> f32 {
+        let row = &self.w[d * self.dim..(d + 1) * self.dim];
+        let mut z = self.b[d];
+        for (wv, &xv) in row.iter().zip(q.iter()) {
+            z += wv * xv;
+        }
+        z
     }
 }
 
@@ -216,5 +264,25 @@ mod tests {
         }
         let zero = heads.blend_term(1, &q, 0.0);
         assert!((zero - 0.5).abs() < 1e-7, "scale 0 is exactly neutral");
+    }
+
+    #[test]
+    fn dyn_heads_match_const_heads_bit_for_bit() {
+        let rows = corpus();
+        let fixed: LabelHeads<3, EMBED_DIM> = LabelHeads::fit(&rows);
+        let views: Vec<Vec<&[f32]>> = rows
+            .iter()
+            .map(|docs| docs.iter().map(|x| x.as_slice()).collect())
+            .collect();
+        let dynh = DynLabelHeads::fit(&views, EMBED_DIM);
+        for (d, docs) in rows.iter().enumerate() {
+            for q in docs {
+                assert_eq!(
+                    fixed.raw_logit(d, q).to_bits(),
+                    dynh.raw_logit(d, q).to_bits(),
+                    "the runtime-width fit must be the same fit"
+                );
+            }
+        }
     }
 }

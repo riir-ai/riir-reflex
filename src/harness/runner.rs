@@ -199,6 +199,15 @@ pub use depth_probe::{
     DepthProbeOptions, DepthProbeOutput, DepthRow, DepthSuiteRow, render_depth_probe_markdown,
     run_depth_probe,
 };
+// riir-train Plan 484 T0 — the truncation-ceiling probe: refit heads at
+// ½ / ¾ / full encoder depth (report-only, behind `twt_profile`).
+#[cfg(feature = "twt_profile")]
+mod truncation_probe;
+#[cfg(feature = "twt_profile")]
+pub use truncation_probe::{
+    TruncationProbeOptions, TruncationProbeOutput, render_truncation_probe_markdown,
+    run_truncation_probe,
+};
 // Issue 094 T3 — the clef HEADFUL confidence-candidate probe: the local
 // ANE lane's last-position vocabulary entropy against BOTH floors
 // (conformal + modal). Report-only, macOS + `clef-ane` only.

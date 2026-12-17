@@ -738,7 +738,7 @@ pub const LOCAL_ENV: &str = "CLEF_LOCAL";
 /// SAME decide surface, so the runner loop, the warmup law and the
 /// determinism rerun are shared verbatim.
 pub enum ClefArm {
-    Http(ClefLane),
+    Http(Box<ClefLane>),
     #[cfg(all(feature = "clef-ane", target_os = "macos"))]
     LocalAne(Box<LocalAneLane>),
 }
@@ -759,7 +759,7 @@ impl ClefArm {
     /// HTTP-arm concern; the local arm carries none of it.
     pub fn http_lane(&self) -> Option<&ClefLane> {
         match self {
-            ClefArm::Http(lane) => Some(lane),
+            ClefArm::Http(lane) => Some(lane.as_ref()),
             #[cfg(all(feature = "clef-ane", target_os = "macos"))]
             ClefArm::LocalAne(_) => None,
         }
@@ -779,7 +779,7 @@ impl ClefArm {
                  `--features clef-ane`; the HTTP arm is never a silent fallback"
             ));
         }
-        Ok(ClefArm::Http(ClefLane::from_env()?))
+        Ok(ClefArm::Http(Box::new(ClefLane::from_env()?)))
     }
 
     pub fn info(&self) -> Result<(String, String), String> {

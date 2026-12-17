@@ -1,6 +1,8 @@
 # Issue 144 — maximin scalar-calibration objective (+ margin-resolution census)
 
-**Status:** OPEN — filed 2026-12-16 from `../riir-rethink/.research/032_jina_decision_v1_rival_distill.md` §5 (owner-ask research lane; two-advocate panel top-2 modelless action). Unclaimed.
+**Status:** OPEN — filed 2026-12-16 from `../riir-rethink/.research/032_jina_decision_v1_rival_distill.md` §5 (owner-ask research lane; two-advocate panel top-2 modelless action).
+**Claimed:** zed-5a21577c@amo, 1797490195, expires 2026-12-19T07:15:00+00:00
+(scope: T1+T4 land together, then the T2 frozen paired gate, then the T3 report-only census — the router's order, codex-d069d9da0ebf@m3 mail 01a282c5; origin lease check 06:51Z unclaimed)
 
 ## Why
 

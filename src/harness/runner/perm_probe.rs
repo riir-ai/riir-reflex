@@ -1371,15 +1371,10 @@ fn perm_suite(
         }
     };
     let slice_summary = prepared.slices.as_ref().map(|s| s.summary_line());
-    // Choice slots: the sampled case indices × their choice questions.
-    let choice_cases: Vec<usize> = prepared
-        .suite
-        .cases
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.questions.iter().any(|q| q.kind == QKind::Choice))
-        .map(|(i, _)| i)
-        .collect();
+    // Choice slots: the sampled case indices × their choice questions
+    // (the choice-only law — the pure helpers in `permutation.rs`, issue
+    // 143 T6 pins them over the mixed security-questions packs).
+    let choice_cases = crate::harness::permutation::choice_case_indices(&prepared.suite.cases);
     if choice_cases.is_empty() {
         skipped.push(
             "no choice questions — the probe is choice-only (score levels are \
@@ -1403,10 +1398,9 @@ fn perm_suite(
         .iter()
         .flat_map(|&si| {
             let ci = choice_cases[si];
-            let case = &prepared.suite.cases[ci];
-            (0..case.questions.len()).filter_map(move |qi| {
-                (case.questions[qi].kind == QKind::Choice).then_some((ci, qi))
-            })
+            crate::harness::permutation::case_choice_slots(&prepared.suite.cases, ci)
+                .into_iter()
+                .map(move |qi| (ci, qi))
         })
         .collect();
     eprintln!(

@@ -1625,3 +1625,208 @@ fn sq_packs_fetched_count_floors() {
         );
     }
 }
+
+// ── Issue 143 T3: the threshold-only baseline policy ─────────────────────
+
+use riir_reflex::harness::sq_baseline::{
+    SQ_CONFIDENCE_HONESTY, SqPolicyDecision as D, SqThresholdPolicy,
+};
+
+/// The floor travels with its caveat: the honesty line is byte-pinned and
+/// the defaults are the pinned answer-set thresholds.
+#[test]
+fn sq_threshold_policy_pinned_floor() {
+    let p = SqThresholdPolicy::default();
+    assert_eq!(p.noul_trigger_min, 0.80);
+    assert_eq!(p.noul_clear_max, 0.20);
+    assert_eq!(p.choice_min_confidence, 0.50);
+    assert_eq!(
+        SQ_CONFIDENCE_HONESTY,
+        "confidence is not the probability that the answer is correct"
+    );
+}
+
+/// The dead-zone boundaries (inclusive floors) — the security analog of
+/// the conformal floor: between the bands the policy answers NOTHING.
+#[test]
+fn sq_threshold_policy_noul_dead_zone() {
+    let p = SqThresholdPolicy::default();
+    assert_eq!(p.decide_noul(1.0), D::Answer(0), "trigger side = idx 0");
+    assert_eq!(p.decide_noul(0.80), D::Answer(0), "trigger_min inclusive");
+    assert_eq!(p.decide_noul(0.7999), D::Indeterminate);
+    assert_eq!(p.decide_noul(0.2001), D::Indeterminate);
+    assert_eq!(p.decide_noul(0.20), D::Answer(1), "clear_max inclusive");
+    assert_eq!(p.decide_noul(0.0), D::Answer(1), "clear side = idx 1");
+    assert_eq!(p.decide_noul(f64::NAN), D::Indeterminate, "never a guess");
+}
+
+/// choice + score arms: the 0.50 floor declines; score is unthresholded
+/// but refuses an out-of-range level.
+#[test]
+fn sq_threshold_policy_choice_and_score_arms() {
+    let p = SqThresholdPolicy::default();
+    assert_eq!(p.decide_choice(0.50, 3), D::Answer(3), "floor inclusive");
+    assert_eq!(p.decide_choice(0.4999, 0), D::Abstain);
+    assert_eq!(p.decide_choice(f64::NAN, 1), D::Abstain, "never a guess");
+    assert_eq!(p.decide_score(2, 4), D::Answer(2));
+    assert_eq!(p.decide_score(4, 4), D::Abstain, "levels exclusive");
+}
+
+/// The swapped-form falsifier (Research 032's B5-law instance): the dead
+/// zone discriminates a constant-swapped policy, and the trigger-side
+/// polarity discriminates a complementary-signal reader.
+#[test]
+fn sq_threshold_policy_swapped_forms_diverge() {
+    let p = SqThresholdPolicy::default();
+    let swapped = SqThresholdPolicy {
+        noul_trigger_min: 0.20,
+        noul_clear_max: 0.80,
+        ..SqThresholdPolicy::default()
+    };
+    assert_eq!(p.decide_noul(0.5), D::Indeterminate);
+    assert_ne!(
+        swapped.decide_noul(0.5),
+        D::Indeterminate,
+        "the swapped reading has no dead zone"
+    );
+    assert_eq!(p.decide_noul(0.85), D::Answer(0), "trigger polarity");
+    assert_eq!(p.decide_noul(1.0 - 0.15), D::Answer(0));
+    assert_eq!(p.decide_noul(0.15), D::Answer(1));
+    assert_eq!(p.decide_noul(1.0 - 0.85), D::Answer(1));
+}
+
+// ── Issue 143 T6: the perm-probe choice-only slot law over the packs ─────
+
+use riir_reflex::harness::permutation::{
+    case_choice_slots, choice_case_indices, label_space_probs, perm_orderings, permute_choice,
+};
+use riir_reflex::harness::suites::{GoldAnswer, SuiteCase};
+
+/// A synthetic mixed-kind case builder (the sq pack shape): noul, choice,
+/// score questions in one case — the exact composition the probe must
+/// filter to choice-only.
+fn sq_mixed_case(id: &str, kinds: &[&str]) -> SuiteCase {
+    let questions: Vec<SuiteQuestion> = kinds
+        .iter()
+        .enumerate()
+        .map(|(i, k)| match *k {
+            "noul" => SuiteQuestion {
+                qid: format!("{id}-n{i}"),
+                kind: QKind::Noul,
+                instructions: "n".into(),
+                criteria: json!({ "true": "override", "false": "ordinary" }),
+            },
+            "choice" => SuiteQuestion {
+                qid: format!("{id}-c{i}"),
+                kind: QKind::Choice,
+                instructions: "c".into(),
+                criteria: json!({ "benign": "b", "override": "o", "obfuscation": "x" }),
+            },
+            _ => SuiteQuestion {
+                qid: format!("{id}-s{i}"),
+                kind: QKind::Score,
+                instructions: "s".into(),
+                criteria: json!(["Low", "Medium", "High", "Critical"]),
+            },
+        })
+        .collect();
+    let gold = questions
+        .iter()
+        .map(|q| {
+            // The option-count law inline (the crate's
+            // question_option_count is pub(crate)): noul is always 2,
+            // choice reads the criteria KEY count, score the level
+            // array — the same spellings the builder uses.
+            let k = match q.kind {
+                QKind::Noul => 2,
+                QKind::Choice => q.criteria.as_object().map_or(0, |m| m.len()),
+                QKind::Score => q.criteria.as_array().map_or(0, Vec::len),
+            };
+            GoldAnswer {
+                idx: 0,
+                soft: vec![0.0; k],
+                gold_score: None,
+            }
+        })
+        .collect();
+    SuiteCase {
+        id: id.to_string(),
+        state: json!("state"),
+        questions,
+        gold,
+    }
+}
+
+/// The probe's slot universe is CHOICE-ONLY over a mixed pack: noul/score
+/// slots never enter (their order is semantic, not presentational), case
+/// order and question order are preserved.
+#[test]
+fn sq_perm_choice_slots_exclude_noul_and_score() {
+    let cases = vec![
+        sq_mixed_case("a", &["noul", "choice", "score", "choice"]),
+        sq_mixed_case("b", &["score"]),
+        sq_mixed_case("c", &["choice"]),
+    ];
+    let universe = choice_case_indices(&cases);
+    assert_eq!(universe, vec![0, 2], "case b is choice-less — excluded");
+    assert_eq!(
+        case_choice_slots(&cases, 0),
+        vec![1, 3],
+        "noul (0) and score (2) never enter"
+    );
+    assert_eq!(case_choice_slots(&cases, 1), Vec::<usize>::new());
+    assert_eq!(case_choice_slots(&cases, 2), vec![0]);
+    // Out of range is empty (never a panic — the caller samples the
+    // universe, the contract is just honest about the edge).
+    assert_eq!(case_choice_slots(&cases, 9), Vec::<usize>::new());
+    // The slots flatten exactly as perm_suite assembles them: sampled case
+    // 0 (of the universe) contributes (0,1) and (0,3) in order.
+    let slots: Vec<(usize, usize)> = [0usize]
+        .iter()
+        .flat_map(|&si| {
+            let ci = universe[si];
+            case_choice_slots(&cases, ci)
+                .into_iter()
+                .map(move |qi| (ci, qi))
+        })
+        .collect();
+    assert_eq!(slots, vec![(0, 1), (0, 3)]);
+}
+
+/// The pack's choice criteria permute lawfully: the gold LABEL is the
+/// invariant — one-hot at the gold position, mapped back through every
+/// ordering, stays one-hot at the gold label's original index (the
+/// invariance the probe's spread math relies on, pinned over a jina-shaped
+/// criteria object).
+#[test]
+fn sq_perm_gold_label_invariant_under_permutation() {
+    let case = sq_mixed_case("g", &["choice"]);
+    let q = &case.questions[0];
+    let gold_idx = 2; // "obfuscation"
+    let labels: Vec<String> = q.criteria.as_object().unwrap().keys().cloned().collect();
+    assert_eq!(labels[gold_idx], "obfuscation");
+    let n = labels.len();
+    let orderings = perm_orderings(n, 5, 0x1436);
+    assert_eq!(orderings[0], vec![0, 1, 2], "identity first");
+    for order in &orderings {
+        let pq = permute_choice(q, order).expect("permutes");
+        let presented: Vec<String> = pq.criteria.as_object().unwrap().keys().cloned().collect();
+        // order[pos] = the ORIGINAL index presented at pos.
+        for (pos, orig) in order.iter().enumerate() {
+            assert_eq!(presented[pos], labels[*orig], "presentation follows order");
+        }
+        // One-hot at the gold position in presented space, mapped back to
+        // label space, is one-hot at the gold label's original index.
+        let presented_gold = order.iter().position(|&o| o == gold_idx).unwrap();
+        let mut probs = vec![0.0; n];
+        probs[presented_gold] = 1.0;
+        let mapped = label_space_probs(&probs, order, n);
+        for (i, p) in mapped.iter().enumerate() {
+            assert_eq!(
+                (*p - if i == gold_idx { 1.0 } else { 0.0 }).abs(),
+                0.0,
+                "gold label maps home under {order:?}"
+            );
+        }
+    }
+}

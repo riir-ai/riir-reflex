@@ -83,6 +83,37 @@ pub fn perm_orderings(n: usize, k: usize, seed: u64) -> Vec<Vec<usize>> {
     out
 }
 
+/// Indices of the cases that carry at least one CHOICE question, in
+/// dataset order — the probe's sampling universe. Score levels are ordinal
+/// and noul's [false, true] order is semantic, not presentational, so the
+/// probe is choice-only (issue 143 T6 pins the law over the mixed
+/// security-questions packs: their noul/score slots never enter it).
+#[must_use]
+pub fn choice_case_indices(cases: &[SuiteCase]) -> Vec<usize> {
+    cases
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.questions.iter().any(|q| q.kind == QKind::Choice))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+/// Question indices of case `ci` that are CHOICE questions, in question
+/// order — the slots one sampled case contributes to the probe.
+/// `ci` out of range yields an empty vector (the caller samples from the
+/// [`choice_case_indices`] universe, so this never fires in the probe).
+#[must_use]
+pub fn case_choice_slots(cases: &[SuiteCase], ci: usize) -> Vec<usize> {
+    cases
+        .get(ci)
+        .map(|c| {
+            (0..c.questions.len())
+                .filter(|&qi| c.questions[qi].kind == QKind::Choice)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The per-slot ordering seed: the probe seed mixed with the case id and
 /// qid (FNV-1a — orderings differ across slots, stay stable across runs).
 #[must_use]

@@ -44,6 +44,10 @@ pub mod item_dump;
 pub mod context_transform;
 pub mod paraphrase;
 pub mod permutation;
+// Issue 143 T3 — the security-questions threshold-only baseline policy
+// (the Report-the-Floor analog for the sq packs): pinned constants + the
+// typed decide arms + the honesty line. Ungated + pure.
+pub mod sq_baseline;
 // riir-train 657 R8 — the label-PERMUTATION accuracy probe (pure core): the
 // seeded Sattolo derangement over a suite's option-key alphabet, the
 // key-renaming case builders, and the corpus relabel half. Ungated + pure;

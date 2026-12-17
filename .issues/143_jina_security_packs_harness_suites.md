@@ -1,6 +1,7 @@
 # Issue 143 — jina security-questions packs as harness suites (+ threshold-only baseline arm)
 
 **Status:** OPEN — filed 2026-12-16 from `../riir-rethink/.research/032_jina_decision_v1_rival_distill.md` §7 (owner-ask research lane; two-advocate panel top-1 modelless action). Unclaimed.
+**Claimed:** zed-99b0b705@amo, 1797493286, expires 2026-12-19T07:41:26+00:00
 
 ## Why
 

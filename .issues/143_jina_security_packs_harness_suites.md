@@ -1,7 +1,8 @@
 # Issue 143 — jina security-questions packs as harness suites (+ threshold-only baseline arm)
 
-**Status:** OPEN — filed 2026-12-16 from `../riir-rethink/.research/032_jina_decision_v1_rival_distill.md` §7 (owner-ask research lane; two-advocate panel top-1 modelless action). T1 + T2 LANDED 2026-12-17 (see the T1/T2 boxes); T3–T7 remain (T4 substantially already-shipped — see its box).
+**Status:** OPEN — filed 2026-12-16 from `../riir-rethink/.research/032_jina_decision_v1_rival_distill.md` §7 (owner-ask research lane; two-advocate panel top-1 modelless action). T1 + T2 LANDED 2026-12-17 (see the T1/T2 boxes); T3+T6 in flight, T5 read this session (see the boxes as they land); T7's A0 identity pin + T4's golden pin stay with the first LLM-lane cell.
 **Lease closed:** zed-99b0b705@amo, 1797493286, was expires 2026-12-19T07:41:26+00:00 — scope T1+T2 DISCHARGED same session (fetch lane + 8 registry rows + pins + manifest + licence rows; commits below). T3–T7 open, unclaimed.
+**Claimed:** zed-b398cf83@amo, 1797494630, expires 2026-12-19T08:04:00+00:00
 
 ## Why
 

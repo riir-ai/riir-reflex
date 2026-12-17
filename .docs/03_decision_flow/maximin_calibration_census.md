@@ -29,7 +29,7 @@ record lived in `.issues/144_maximin_temperature_fit_objective.md`
   `margin_resolution_census` helper in `src/harness/metrics.rs` —
   prob_resolved vs margin_resolved, the JOINT rank concordance over
   jointly-resolved pairs (ties excluded — disclosed, never agreement),
-  and the unique-value tail support (99 ties + 1 outlier → support 1).
+  and the singleton count (99 ties + 1 outlier → one singleton).
   RED law (`MarginResolutionCensus::is_red`):
   `probability-saturation` (prob_resolved + 0.05 < margin_resolved) or
   `rank-inversion` (concordance < 0.9 with both surfaces resolved).
@@ -46,7 +46,7 @@ record lived in `.issues/144_maximin_temperature_fit_objective.md`
   the tail counted any row with one distinct partner (99 ties + 1
   outlier → 100 instead of 1).
 - The correction gates (reversed ranks → concordance 0 + red; partial
-  ties → 2/3 resolution + unique-tail 1 + red on the collapse; thin tail
+  ties → 2/3 resolution + one singleton + red on the collapse; thin tail
   disclosed sub-floor; T=1e9 saturation → concordance None + red naming
   `probability-saturation`) and the harness wiring landed in
   riir-reflex **`e23a37f`** (fix + wiring + gates; the helper's shared
@@ -60,3 +60,13 @@ record lived in `.issues/144_maximin_temperature_fit_objective.md`
 `tests/i144_maximin_gate.rs` — the T2 frozen paired cell (5 gates) + the
 T3 census gates (4). `cargo test -p reflex --test i144_maximin_gate` —
 hermetic, seeded, load-invariant (no PROVENANCE line owed).
+
+## Percentile support
+
+Issue 145 landed in `4f1ba12b`. Gate stability reports `singleton_count`
+for probabilities occurring once across the sample. The separate
+`tail_support` counts positions from zero-based floor(0.99 × n) through
+the maximum, equivalent to ceil(n / 100). On a red report the harness
+labels p99 support below 10 as thin. Clean reports stay silent.
+For 100 distinct scores the counts are 100 and 1. For 100 identical
+scores they are 0 and 1. The frozen calibration verdict is unchanged.

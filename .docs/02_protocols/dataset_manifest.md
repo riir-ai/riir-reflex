@@ -2089,6 +2089,16 @@ choice answer = the criteria KEY at its insertion position (serde
 within-1 machinery scores it — the issue's T4 ordinal metric already
 shipped for sst5; the sq score pack rides it through `gold_score`).
 
+Threshold-only floor (issue 143 T3, `src/harness/sq_baseline.rs`): the
+packs' deterministic MODEL-FREE policy — noul `0.80 / 0.20` dead zone
+(typed `Indeterminate`, never a guess; NaN reads there), choice
+`min_confidence 0.50` (below = `Abstain`), score unthresholded (an
+out-of-range level declines) — pinned as `SqThresholdPolicy` with the
+byte-pinned honesty line ("confidence is not the probability that the
+answer is correct"). Any lane claiming a security win on these packs
+must beat this floor on the same rows, paired, one frozen read (the
+Report-the-Floor discipline); the swapped-form falsifier is fixture-pinned.
+
 Option-key universe pins (exact SETS, sorted-equality — the unions are
 data-derived insertion order over the suite's cases, so the pin binds the
 set, not the case iteration): noul-only packs `["false", "true"]`;

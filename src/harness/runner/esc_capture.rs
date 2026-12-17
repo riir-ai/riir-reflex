@@ -53,6 +53,14 @@ pub struct EscTriple {
     /// left the escalation armed — the fired gate is the only row where
     /// the think pick would be served in production.
     pub gate_fired: bool,
+    /// riir-rethink Issue 073 capture-v2: the per-question corpus-distance
+    /// abstain confidence the fused gate's distance arm consults (the
+    /// Bench-195 posture is `--gate-distance-only`, so under it this IS
+    /// the gate score — the veto battery's gate-retuning family reads it
+    /// directly). Widenened from the engine's f32 read; carried on EVERY
+    /// row (the score gate's short-circuit may have skipped the read in
+    /// the engine — this axis is recomputed unconditionally upstream).
+    pub gate_distance: f64,
 }
 
 /// The run's divergence summary (stdout + `esc_capture_stats.json`).
@@ -138,11 +146,15 @@ pub(crate) fn capture(
     };
     if gate.picks.len() != prepared.cal_cases.len()
         || gate.abstained.len() != prepared.cal_cases.len()
+        || gate.distance.len() != prepared.cal_cases.len()
     {
         return Err(format!(
-            "esc-capture: gate shape drift — {} cal cases vs {} pick records",
+            "esc-capture: gate shape drift — {} cal cases vs {} pick records \
+             ({} distance records; the Issue-073 v2 capture requires the \
+             distance axis on every cal case)",
             prepared.cal_cases.len(),
-            gate.picks.len()
+            gate.picks.len(),
+            gate.distance.len()
         ));
     }
 
@@ -226,6 +238,7 @@ pub(crate) fn capture(
                 think_pick,
                 gold: gold.idx,
                 gate_fired,
+                gate_distance: gate.distance[ci][qi],
             });
         }
     }
@@ -290,6 +303,9 @@ mod tests {
         CalGateRecords {
             picks: picks.iter().map(|&p| vec![p]).collect(),
             abstained: picks.iter().map(|_| vec![abstained]).collect(),
+            // The capture validates the axis' SHAPE, never its values —
+            // a constant mid-band confidence keeps the fixtures honest.
+            distance: picks.iter().map(|_| vec![0.5]).collect(),
         }
     }
 
@@ -363,6 +379,8 @@ mod tests {
         let triples = std::fs::read_to_string(&out.triples_path).expect("triples exist");
         assert!(triples.contains("\"split\":\"cal\""));
         assert!(triples.contains("\"think_pick\":1"));
+        // Issue 073 v2: every row carries the distance axis.
+        assert!(triples.contains("\"gate_distance\":0.5"));
         let ids = std::fs::read_to_string(&out.ids_path).expect("ids exist");
         assert!(ids.contains("massive_intent_en:CAL0"));
         assert!(!ids.contains(":TEST"));
@@ -397,6 +415,22 @@ mod tests {
         )
         .expect_err("test-overlap must refuse");
         assert!(err.contains("SPLIT-LAW VIOLATION"), "{err}");
+    }
+
+    #[test]
+    fn distance_shape_drift_refuses_loud() {
+        let sp = spec("massive_intent_en");
+        let prep = prepared(&sp, vec![cal_case("massive_intent_en:CAL0", 0)]);
+        // Picks present, distance axis EMPTY: the v2 capture refuses — the
+        // artifact must carry the axis on every cal case, never nulls.
+        let gate = CalGateRecords {
+            picks: vec![vec![0]],
+            abstained: vec![vec![true]],
+            distance: Vec::new(),
+        };
+        let err = capture(&sp, &prep, Some(&gate), None, None, &std::env::temp_dir())
+            .expect_err("missing distance axis must refuse");
+        assert!(err.contains("distance records"), "{err}");
     }
 
     #[test]

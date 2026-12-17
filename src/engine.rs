@@ -2367,6 +2367,37 @@ impl<const N: usize, const D: usize> DecisionEngine<N, D> {
         &self.experts[domain].gate
     }
 
+    /// riir-rethink Issue 073 capture-v2: the per-question corpus-distance
+    /// abstain confidence the fused gate's distance arm consults — an
+    /// OBSERVATIONAL read for the harness capture lane (never on the serve
+    /// path): re-embeds the exact context bytes [`Self::decide_with`]
+    /// embedded for `req.questions[qi]` (state + `\n` + prompt
+    /// [+ `\n` + criteria], the plain posture — no perturbation hooks) and
+    /// reads the domain gate. Bit-identical to the value the distance arm
+    /// compares: same embedder, same gate rows, same delegated sigmoid.
+    /// The engine's own short-circuit skips the distance read when the
+    /// score gate already declined; this recomputes it unconditionally
+    /// (strictly more information, never a different decision).
+    pub fn question_distance_confidence(
+        &self,
+        req: &DecisionRequest,
+        qi: usize,
+        domain: usize,
+    ) -> f32 {
+        let q = &req.questions[qi];
+        let mut ctx = Vec::with_capacity(req.state.len() + q.prompt.len() + 2);
+        ctx.extend_from_slice(req.state.as_bytes());
+        ctx.push(b'\n');
+        ctx.extend_from_slice(q.prompt.as_bytes());
+        if let Some(c) = &q.criteria {
+            ctx.push(b'\n');
+            ctx.extend_from_slice(c.as_bytes());
+        }
+        let mut v = [0.0f32; D];
+        self.embedder.embed_into(&ctx, &mut v);
+        self.experts[domain].gate.abstain_confidence(&v)
+    }
+
     /// Issue 066 (`density_gate` feature): the density half's admission
     /// predicate — `sigmoid(ℓ(x)/τ) < density_threshold` on the routed
     /// domain's two-density gate. Unarmed, unfitted, or feature-off all

@@ -1295,6 +1295,7 @@ mod tests {
             causes: (0..n)
                 .map(|_| vec![crate::engine::AbstainCause::Answered])
                 .collect(),
+            distances: Vec::new(),
         };
         let suite = Suite {
             name: "synthetic",

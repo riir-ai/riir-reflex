@@ -430,6 +430,10 @@ pub(super) fn assemble_laya_lane_result(
         // report None rather than a fake zero; this field stays empty.
         abstained: Vec::new(),
         causes: Vec::new(),
+        // The laya lane carries no engine gate — no distance axis exists
+        // here (the axis is the modelless engine's, the capture rides it
+        // only from the modelless cal eval).
+        distances: Vec::new(),
     };
     let forced = ev.forced_rows(cases);
     let hard = hard_metrics(&forced);

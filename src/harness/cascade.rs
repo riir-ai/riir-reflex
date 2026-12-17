@@ -91,10 +91,15 @@ pub struct ModellessQuestions {
 
 /// The worthiness probe's modelless half: the deployed calibrated gate
 /// (picks + abstain flags) over the CAL case list, index-aligned with it.
+/// riir-rethink Issue 073 capture-v2: `distance` rides alongside — the
+/// per-question corpus-distance abstain confidence the fused gate's
+/// distance arm consults (the ESC-capture writes it into the triples'
+/// `gate_distance`); the probe itself never reads it.
 #[derive(Debug, Clone)]
 pub struct CalGateRecords {
     pub picks: Vec<Vec<usize>>,
     pub abstained: Vec<Vec<bool>>,
+    pub distance: Vec<Vec<f64>>,
 }
 
 /// The escalator lane's per-question record over the SERVED case subset.
@@ -1215,6 +1220,9 @@ mod tests {
             Some(CalGateRecords {
                 picks: cal_gate_picks,
                 abstained: vec![vec![true, true]; 10],
+                // The probe never reads the distance axis; fixtures leave
+                // it empty (the ESC-capture validates its own input).
+                distance: Vec::new(),
             }),
         );
         (cal_cases, test_cases, m)
@@ -1366,6 +1374,7 @@ mod tests {
         let bad_gate = CalGateRecords {
             picks: vec![vec![0], vec![0, 1]],
             abstained: vec![vec![true, true], vec![true, true]],
+            distance: Vec::new(),
         };
         let m_bad = mq_with_cal(m.picks.clone(), m.abstained.clone(), Some(bad_gate));
         let w = worthiness_input(m_bad.cal_gate.as_ref(), Some(&cal_laya), &cal_cases, 0.0);
@@ -1442,6 +1451,7 @@ mod tests {
             Some(CalGateRecords {
                 picks: cal_gate_picks,
                 abstained: vec![vec![true, true]; 10],
+                distance: Vec::new(),
             }),
         );
         let laya_picks: Vec<Vec<usize>> = (0..10)
@@ -1537,6 +1547,7 @@ mod tests {
         let gate = CalGateRecords {
             picks: gate_picks.iter().map(|r| r.to_vec()).collect(),
             abstained: gate_abstains.iter().map(|r| r.to_vec()).collect(),
+            distance: Vec::new(),
         };
         let esc = lq(
             (0..gate_picks.len()).collect(),
@@ -1692,6 +1703,7 @@ mod tests {
         let gate = CalGateRecords {
             picks: vec![vec![0, 1]],
             abstained: vec![vec![true, false]],
+            distance: Vec::new(),
         };
         let esc = lq(vec![0], vec![vec![1, 1]]);
         let w = collective_input(&gate, &esc, &cal_cases);
@@ -1801,6 +1813,7 @@ mod tests {
             Some(CalGateRecords {
                 picks: gate.picks.clone(),
                 abstained: gate.abstained.clone(),
+                distance: gate.distance.clone(),
             }),
         );
         let w = collective_input(&gate, &esc, &cal_cases);

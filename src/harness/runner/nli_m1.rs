@@ -1040,6 +1040,7 @@ mod tests {
             confs: confs.into_iter().map(|c| vec![c]).collect(),
             abstained: Vec::new(),
             causes: Vec::new(),
+            distances: Vec::new(),
         }
     }
 

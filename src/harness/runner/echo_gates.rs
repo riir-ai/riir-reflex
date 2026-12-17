@@ -381,6 +381,7 @@ mod tests {
                 .iter()
                 .map(|_| vec![crate::engine::AbstainCause::Answered])
                 .collect(),
+            distances: Vec::new(),
         }
     }
 

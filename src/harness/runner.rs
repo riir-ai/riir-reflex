@@ -3192,6 +3192,13 @@ pub(crate) struct Eval {
     /// call and hold exactly the last request's verdicts), so the wire
     /// stays untouched.
     causes: Vec<Vec<AbstainCause>>,
+    /// riir-rethink Issue 073 capture-v2: the per-question corpus-distance
+    /// abstain confidence the fused gate's distance arm consults
+    /// (`engine::question_distance_confidence` over the same request bytes
+    /// — observational, harness-lane only; the serve path is untouched).
+    /// The ESC-capture rides it into the triples' `gate_distance` so the
+    /// gate-retuning fusion families are evaluable on the artifact.
+    pub(crate) distances: Vec<Vec<f64>>,
 }
 
 impl Eval {
@@ -3367,6 +3374,7 @@ pub(crate) fn eval_engine<const N: usize>(
     let mut confs = Vec::with_capacity(cases.len());
     let mut abstained = Vec::with_capacity(cases.len());
     let mut causes = Vec::with_capacity(cases.len());
+    let mut distances = Vec::with_capacity(cases.len());
     let max_q = cases.iter().map(|c| c.questions.len()).max().unwrap_or(1);
     let mut sc: Scratch<EMBED_DIM> = Scratch::new();
     sc.prepare(max_q);
@@ -3404,6 +3412,20 @@ pub(crate) fn eval_engine<const N: usize>(
         // request's verdicts until the next solve resets them (the determinism
         // rerun below reuses the same scratch).
         let ccauses: Vec<AbstainCause> = sc.slots.iter().map(|s| s.cause).collect();
+        // Issue 073 capture-v2: the distance axis — re-embeds per question
+        // against the scratch's captured domain (bit-identical to the value
+        // the fused gate's distance arm compares; the engine's short-circuit
+        // may have skipped the read for score-declined questions, this
+        // recomputes it unconditionally). Same placement law as `causes`:
+        // after the (deterministic) rerun, the scratch still holds this
+        // request's per-question domains.
+        debug_assert_eq!(sc.domains.len(), case.questions.len());
+        let cdist: Vec<f64> = sc
+            .domains
+            .iter()
+            .enumerate()
+            .map(|(qi, &di)| f64::from(engine.question_distance_confidence(&req, qi, di)))
+            .collect();
         for (q, ans) in case.questions.iter().zip(resp.answers.iter()) {
             let mut p = Vec::new();
             let pick = answer_probs_pick(q.kind, ans, &mut p);
@@ -3420,6 +3442,7 @@ pub(crate) fn eval_engine<const N: usize>(
             debug_assert_eq!(*w, c.abstained());
         }
         causes.push(ccauses);
+        distances.push(cdist);
         probs.push(cprobs);
         picks.push(cpicks);
         confs.push(cconfs);
@@ -3433,6 +3456,7 @@ pub(crate) fn eval_engine<const N: usize>(
             confs,
             abstained,
             causes,
+            distances,
         },
         Latency {
             p50_ms: p50 as f64 / 1000.0,
@@ -4862,6 +4886,7 @@ fn run_modelless<const N: usize>(
                 confs: vec![],
                 abstained: vec![],
                 causes: vec![],
+                distances: vec![],
             },
             Latency {
                 p50_ms: 0.0,
@@ -4946,6 +4971,7 @@ fn run_modelless<const N: usize>(
         Some(super::cascade::CalGateRecords {
             picks: cal_fitted_eval.picks,
             abstained: cal_fitted_eval.abstained,
+            distance: cal_fitted_eval.distances,
         })
     } else {
         None

@@ -223,6 +223,7 @@ fn echo_probe_suite<const N: usize>(
                 confs: vec![],
                 abstained: vec![],
                 causes: vec![],
+                distances: vec![],
             },
             Latency {
                 p50_ms: 0.0,

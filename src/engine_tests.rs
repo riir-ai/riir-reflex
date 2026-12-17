@@ -1328,3 +1328,57 @@ fn per_question_slots_are_independent_of_their_neighbors() {
         }
     }
 }
+
+/// riir-rethink Issue 073 capture-v2: the observational distance read must
+/// (a) be deterministic, (b) reproduce the fused gate's own marginal
+/// classification — a `DistanceGate` cause means the state passed the score
+/// threshold and failed ONLY the distance gate, so the recomputed value
+/// must sit below the fitted threshold; an `Answered` cause means it passed
+/// everything, so it must sit at/above it. (`ScoreGate` rows are exactly
+/// the ones the engine's short-circuit skips — their recomputed value is a
+/// fresh read the engine never compared, asserted finite only.)
+#[test]
+fn question_distance_confidence_reproduces_the_gate_arm() {
+    let mut eng: DecisionEngine<4, EMBED_DIM> =
+        DecisionEngine::build(four_topics(), EngineConfig::default()).unwrap();
+    let req = subset_request();
+    let mut sc = Scratch::new();
+    sc.prepare(req.questions.len());
+    eng.decide_with(&req, &mut sc).unwrap();
+    assert_eq!(sc.domains.len(), req.questions.len());
+    for (qi, slot) in sc.slots.iter().enumerate() {
+        let di = sc.domains[qi];
+        let a = eng.question_distance_confidence(&req, qi, di);
+        let b = eng.question_distance_confidence(&req, qi, di);
+        assert_eq!(
+            a.to_bits(),
+            b.to_bits(),
+            "q{qi}: the observational read is deterministic"
+        );
+        assert!(a.is_finite(), "q{qi}: finite sigmoid read");
+        match slot.cause {
+            AbstainCause::DistanceGate => assert!(
+                a < eng.cfg.distance_threshold,
+                "q{qi}: DistanceGate cause must mirror conf {a} < {}",
+                eng.cfg.distance_threshold
+            ),
+            AbstainCause::Answered => assert!(
+                a >= eng.cfg.distance_threshold,
+                "q{qi}: Answered cause must mirror conf {a} >= {}",
+                eng.cfg.distance_threshold
+            ),
+            // The engine never compared this arm (score gate declined
+            // first) — the recompute is a fresh read, no classification
+            // to mirror.
+            AbstainCause::ScoreGate | AbstainCause::GrammarInvalid => {}
+            AbstainCause::DensityGate => {
+                // density sits AFTER the distance arm in the cause chain:
+                // it firing implies the distance arm passed.
+                assert!(
+                    a >= eng.cfg.distance_threshold,
+                    "q{qi}: DensityGate cause implies the distance arm passed (conf {a})"
+                );
+            }
+        }
+    }
+}

@@ -3,6 +3,8 @@
 **Status:** OPEN — filed 2026-12-16 from `../riir-rethink/.research/032_jina_decision_v1_rival_distill.md` §7 (owner-ask research lane; two-advocate panel top-1 modelless action). T1–T3 + T5 + T6 LANDED/RECORDED 2026-12-17 (see the boxes); T4 deferred-as-shipped; T7's A0 identity pin + the first-LLM-lane-cell golden pin remain (consumption-gated — they need a scored run).
 **Lease closed:** zed-99b0b705@amo, 1797493286, was expires 2026-12-19T07:41:26+00:00 — scope T1+T2 DISCHARGED same session (fetch lane + 8 registry rows + pins + manifest + licence rows; commits below).
 **Lease closed:** zed-b398cf83@amo, 1797494630, was expires 2026-12-19T08:04:00+00:00 — scope T3+T6+the T5 read DISCHARGED same session (landing record below). Remaining: T7's A0 identity pin + the golden metric pin — both consumption-gated on the first LLM-lane cell.
+**Claimed:** katgpt-rs-78@amo, 1797530000, expires 2026-12-20T00:00:00Z
+Scope: T7's first scored run — the sq suite-birth record (Bench 214, laya `english`, Metal, all 8 sq suites) + filing the arena-side LLM-lane A0 pin as its own riir-instinct issue.
 
 ## Why
 

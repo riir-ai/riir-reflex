@@ -1634,7 +1634,7 @@ pub fn wilson95(k: usize, n: usize) -> (f64, f64) {
 // The residual is a CENSUS: over the same rows, read the published
 // probability surface against the margin surface JOINTLY — per-pair rank
 // concordance among jointly-resolved pairs, per-surface resolution, and
-// the unique-value tail support (the percentile floor discipline: a row
+// p99 support alongside singleton counts (a row
 // carries individual rank information only when its value is unique).
 
 /// One census cell over a published probability surface vs its margin
@@ -1653,7 +1653,9 @@ pub struct MarginResolutionCensus {
     pub concordance: Option<f64>,
     /// Rows whose probability is UNIQUE in the surface — the rows that
     /// carry individual rank information (99 ties + 1 outlier → 1, not
-    /// 100; the percentile floor discipline).
+    /// 100). Independent of the percentile rank.
+    pub singleton_count: usize,
+    /// Rows from zero-based floor(0.99 * n) through the maximum, including ties.
     pub tail_support: usize,
     /// The reds, named (`probability-saturation` /
     /// `rank-inversion`). Empty = clean (the census line is silent).
@@ -1722,10 +1724,10 @@ pub fn margin_resolution_census(probs: &[f32], margins: &[f32]) -> Option<Margin
         }
     }
     let total_f = total as f64;
-    // Tail support: rows whose probability is unique in the surface (no
+    // Singletons: rows whose probability is unique in the surface (no
     // other row shares the value) — only those carry individual rank
     // information.
-    let tail_support = (0..n)
+    let singleton_count = (0..n)
         .filter(|&i| {
             (0..n).all(|j| j == i || probs[i].total_cmp(&probs[j]) != std::cmp::Ordering::Equal)
         })
@@ -1739,7 +1741,9 @@ pub fn margin_resolution_census(probs: &[f32], margins: &[f32]) -> Option<Margin
         prob_resolved: prob_resolved as f64 / total_f,
         margin_resolved: margin_resolved as f64 / total_f,
         concordance,
-        tail_support,
+        singleton_count,
+        // n - floor(99*n/100), without multiplication overflow.
+        tail_support: n.div_ceil(100),
         reds: Vec::new(),
     };
     let mut reds = Vec::new();

@@ -1,6 +1,6 @@
 //! Issue 144 T2 — the maximin-T frozen paired G1 cell (pre-registered).
 //!
-//! The gate record lives in `riir-reflex/.issues/144_maximin_temperature_fit_objective.md`
+//! The gate record lives in `.docs/03_decision_flow/maximin_calibration_census.md`
 //! and is REPRODUCED here as the pre-registration (bars fixed before the
 //! one frozen read; the calibration-gate law):
 //!
@@ -330,7 +330,7 @@ fn i144_t3_reversed_ranks_red() {
 
 /// Partial ties: the tied pair is EXCLUDED from the concordance (a tie
 /// carries no rank information — disclosed via the resolution fractions,
-/// never counted as agreement), and the tail support counts UNIQUE
+/// never counted as agreement), and the singleton count tracks UNIQUE
 /// values (the review's 99+1 → 1 correction).
 #[test]
 fn i144_t3_partial_ties_and_unique_tail() {
@@ -343,10 +343,10 @@ fn i144_t3_partial_ties_and_unique_tail() {
     assert_eq!(
         cell.concordance,
         Some(1.0),
-        "the one jointly-resolved pair agrees"
+        "both jointly-resolved pairs agree"
     );
     assert_eq!(
-        cell.tail_support, 1,
+        cell.singleton_count, 1,
         "99 ties + 1 outlier → support 1 (not 100)"
     );
     // And the saturation arm still sees the collapsed surface:
@@ -354,6 +354,18 @@ fn i144_t3_partial_ties_and_unique_tail() {
         cell.is_red(),
         "a 2/3-tied probability surface reds on resolution collapse"
     );
+}
+
+#[test]
+fn p99_support_tracks_rank_independently_of_singletons() {
+    for (n, expected) in [(99, 1), (100, 1), (101, 2), (900, 9), (1000, 10)] {
+        let scores: Vec<_> = (0..n).map(|i| i as f32 / 1000.0).collect();
+        let cell = margin_resolution_census(&scores, &scores).unwrap();
+        assert_eq!((cell.singleton_count, cell.tail_support), (n, expected));
+    }
+    let tied = [0.5; 100];
+    let cell = margin_resolution_census(&tied, &tied).unwrap();
+    assert_eq!((cell.singleton_count, cell.tail_support), (0, 1));
 }
 
 /// Thin tail: a sub-floor unique support is DISCLOSED (the field), never
@@ -369,9 +381,9 @@ fn i144_t3_thin_tail_disclosed() {
     let margins: Vec<f32> = probs.iter().map(|&p| (p - 0.5).abs()).collect();
     let cell = margin_resolution_census(&probs, &margins).expect("fixture");
     assert!(
-        cell.tail_support < SUPPORT_FLOOR,
+        cell.singleton_count < SUPPORT_FLOOR,
         "thin fixture must disclose sub-floor support (got {})",
-        cell.tail_support
+        cell.singleton_count
     );
 }
 

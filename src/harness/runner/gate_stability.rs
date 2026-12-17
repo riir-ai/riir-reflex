@@ -734,11 +734,13 @@ pub fn run_gate_stability(
                 .concordance
                 .map_or_else(|| "n/a".to_string(), |v| format!("{v:.4}"));
             format!(
-                "i144 census: prob_resolved {:.4} · margin_resolved {:.4} · concordance {} · tail_support {} · reds {}",
+                "i144 census: prob_resolved {:.4} · margin_resolved {:.4} · concordance {} · singletons {} · p99_support {}{} · reds {}",
                 cell.prob_resolved,
                 cell.margin_resolved,
                 c,
+                cell.singleton_count,
                 cell.tail_support,
+                if cell.tail_support < 10 { " (thin)" } else { "" },
                 cell.reds.join("+")
             )
         });

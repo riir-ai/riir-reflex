@@ -1,7 +1,7 @@
 # Issue 138 — clef-2 comparison lane: the 072 re-bench harness (T2b/T3 execution arm)
 
 > **Status:** OPEN — filed 2026-12-12 from riir-rethink `.issues/072` (the clef-2 rival re-bench lane; reflex owns the harness file — this issue is that file's work order, never edited from rethink). T1/T1b/T2a are DONE rethink-side (`.research/031`: hosted-lane ToS verdict PERMITTED; sample + spend ceiling pre-registered in rethink `.benchmarks/117`). Routed to this lane 2026-12-12 (rethink route `01a2698b`, holder report `01a2698f`) — no reflex lane held it.
-**Claimed:** riir-rethink@amo ([M] riir-rethink lane), 1797478257, expires 2026-12-19T03:30:57+00:00
+**Lease closed:** riir-rethink@amo ([M] riir-rethink lane), 1797522246, expires 2026-12-19T03:30:57+00:00 — folded 2026-12-17 with T5 closed negative (the death fold, ec787f9) and the consumption loop closed by the 072 lane (4f236d6 + the retirement executed); the remaining rows (T2/T4/T6-T8) are forwarder-gated with no ETA — custody released to whichever lane picks up the hosted work when the operator forwarder lands.
 
 ## Why
 

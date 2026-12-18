@@ -26,6 +26,16 @@
 //! an unverified shape (plan 011 A4; implement it from the fixture, not
 //! from the guess).
 //!
+//! Issue 138 T2 resolved this for the clef-2 arm: the captured fixture
+//! (`tests/fixtures/clef2_wire_v1.json`, BLAKE3
+//! `8bcce9ec78ce9cdfc8f79c61efbec7a95098ec584dab240c7385041356a1f4b5`)
+//! shows `result.answers` as an OBJECT keyed by question id with scalar
+//! noul / per-option `probabilities` — its reader is
+//! [`map_answers_clef2`], fixture-derived, digest-asserted in tests. The
+//! v1 clef/clef-flash hosted rows never ran (the 10-03 token block), so
+//! their Jev-shape reader stays pending-fixture with the strict
+//! never-guess law.
+//!
 //! Transport (plan 011 A0, Issue 068): the harness lanes are deliberately
 //! std-only plaintext HTTP (the shared `crate::lanes::http_mini`
 //! micro-client — `TcpStream`, zero TLS deps), so the hosted HTTPS
@@ -366,7 +376,14 @@ impl ClefLane {
             serde_json::from_str(&raw).map_err(|e| format!("clef response ({}): {e}", case.id))?;
         let result = unwrap_envelope(&parsed)?;
         self.observe_batch(case, result)?;
-        let answers = map_answers(case, result)?;
+        // The clef-2 wire is its own shape (issue 138 T2 — the captured
+        // fixture, `map_answers_clef2`); clef/clef-flash keep the v1
+        // strict Jev-shape reader byte-identical.
+        let answers = if is_clef2(&self.model) {
+            map_answers_clef2(case, result)?
+        } else {
+            map_answers(case, result)?
+        };
         Ok((answers, client_ms, None))
     }
 
@@ -717,6 +734,137 @@ pub fn map_answers(case: &SuiteCase, result: &Value) -> Result<Vec<AnswerTriple>
                     .map_or(0, |l| l as usize)
                     .min(n.saturating_sub(1));
                 let conf = probs.iter().cloned().fold(0.0, f64::max);
+                (probs, pick, conf)
+            }
+        };
+        out.push(triple);
+    }
+    Ok(out)
+}
+
+/// The clef-2 wire reader (issue 138 T2; the captured fixture is
+/// `tests/fixtures/clef2_wire_v1.json`, BLAKE3
+/// `8bcce9ec78ce9cdfc8f79c61efbec7a95098ec584dab240c7385041356a1f4b5`,
+/// digest-asserted by the fixture test): the real hosted clef-2 reply
+/// differs from the v1 Jev-shape guess — `result.answers` is an OBJECT
+/// keyed by question id (never `results[0].answers`), noul is the SCALAR
+/// p(true) under `"noul"`, choice carries per-option `probabilities`
+/// keyed by option id + the picked `choice` + `confidence`, score
+/// carries level `probabilities` keyed by position string, the
+/// EXPECTED `score` (a float over the legend, not an index), the
+/// `legend`, and `confidence`. Strict like the v1 reader: a missing qid /
+/// missing probabilities / foreign shape is a loud error — never a
+/// positional guess, never a fabricated distribution. The noul complement
+/// is exact arithmetic on the vendor's own p(true) (the false option is
+/// its complement by definition), not a fabrication.
+pub fn map_answers_clef2(case: &SuiteCase, result: &Value) -> Result<Vec<AnswerTriple>, String> {
+    let answers = result
+        .get("answers")
+        .and_then(Value::as_object)
+        .ok_or_else(|| {
+            format!(
+                "result has no answers object — the clef-2 wire is not what the captured \
+                 fixture pins (tests/fixtures/clef2_wire_v1.json): {}",
+                truncate_for_error(result)
+            )
+        })?;
+    let mut out = Vec::with_capacity(case.questions.len());
+    for q in &case.questions {
+        let a = answers
+            .get(q.qid.as_str())
+            .ok_or_else(|| format!("qid {}: no answer in the clef-2 reply", q.qid))?;
+        let triple = match q.kind {
+            QKind::Noul => {
+                let p_true = a.get("noul").and_then(Value::as_f64).ok_or_else(|| {
+                    format!(
+                        "qid {}: clef-2 noul answer carries no scalar `noul` probability: {}",
+                        q.qid,
+                        truncate_for_error(a)
+                    )
+                })?;
+                let p_false = 1.0 - p_true;
+                (
+                    vec![p_false, p_true],
+                    usize::from(p_true >= 0.5),
+                    p_true.max(p_false),
+                )
+            }
+            QKind::Choice => {
+                let dist = a
+                    .get("probabilities")
+                    .and_then(Value::as_object)
+                    .ok_or_else(|| {
+                        format!(
+                            "qid {}: clef-2 choice answer carries no per-option `probabilities`: {}",
+                            q.qid,
+                            truncate_for_error(a)
+                        )
+                    })?;
+                let keys: Vec<String> = q
+                    .criteria
+                    .as_object()
+                    .map(|m| m.keys().cloned().collect())
+                    .unwrap_or_default();
+                let mut probs = Vec::with_capacity(keys.len());
+                for k in &keys {
+                    let p = dist.get(k).and_then(Value::as_f64).ok_or_else(|| {
+                        format!("qid {}: clef-2 choice probabilities missing key {k}", q.qid)
+                    })?;
+                    probs.push(p);
+                }
+                let pick = a
+                    .get("choice")
+                    .and_then(Value::as_str)
+                    .and_then(|v| keys.iter().position(|k| k == v))
+                    .unwrap_or_else(|| {
+                        probs
+                            .iter()
+                            .enumerate()
+                            .max_by(|x, y| x.1.total_cmp(y.1))
+                            .map_or(0, |(i, _)| i)
+                    });
+                let conf = a
+                    .get("confidence")
+                    .and_then(Value::as_f64)
+                    .unwrap_or_else(|| probs.iter().cloned().fold(0.0, f64::max));
+                (probs, pick, conf)
+            }
+            QKind::Score => {
+                let dist = a
+                    .get("probabilities")
+                    .and_then(Value::as_object)
+                    .ok_or_else(|| {
+                        format!(
+                            "qid {}: clef-2 score answer carries no level `probabilities`: {}",
+                            q.qid,
+                            truncate_for_error(a)
+                        )
+                    })?;
+                let n = q.criteria.as_array().map_or(0, Vec::len);
+                let mut probs = Vec::with_capacity(n);
+                for i in 0..n {
+                    let p = dist
+                        .get(&i.to_string())
+                        .and_then(Value::as_f64)
+                        .ok_or_else(|| {
+                            format!(
+                                "qid {}: clef-2 score probabilities missing level {i}",
+                                q.qid
+                            )
+                        })?;
+                    probs.push(p);
+                }
+                // The wire's `score` is the EXPECTED level (a float over the
+                // legend), not an index — the pick is the argmax level.
+                let pick = probs
+                    .iter()
+                    .enumerate()
+                    .max_by(|x, y| x.1.total_cmp(y.1))
+                    .map_or(0, |(i, _)| i);
+                let conf = a
+                    .get("confidence")
+                    .and_then(Value::as_f64)
+                    .unwrap_or_else(|| probs.iter().cloned().fold(0.0, f64::max));
                 (probs, pick, conf)
             }
         };
@@ -1325,5 +1473,104 @@ mod tests {
         lane.observe_batch(&case(json!("s"), vec![]), &r).unwrap();
         assert_eq!(lane.measured_input_tokens(), None);
         assert!(lane.batch_pin_summary().is_none());
+    }
+
+    // ── T2: the clef-2 captured wire fixture (issue 138) ─────────────
+
+    /// The fixture file itself, BLAKE3-pinned: a byte moved in the
+    /// fixture is a red test, never a silent re-pin (the re-pin is a
+    /// NEW capture, a new digest constant, and an issue note).
+    const CLEF2_WIRE_FIXTURE_BLAKE3: &str =
+        "8bcce9ec78ce9cdfc8f79c61efbec7a95098ec584dab240c7385041356a1f4b5";
+    const CLEF2_WIRE_FIXTURE: &str = include_str!("../../tests/fixtures/clef2_wire_v1.json");
+
+    #[test]
+    fn clef2_wire_fixture_digest_is_pinned() {
+        let digest = blake3::hash(CLEF2_WIRE_FIXTURE.as_bytes()).to_string();
+        assert_eq!(digest, CLEF2_WIRE_FIXTURE_BLAKE3);
+    }
+
+    #[test]
+    fn clef2_fixture_maps_all_three_question_types() {
+        let fixture: Value = serde_json::from_str(CLEF2_WIRE_FIXTURE).unwrap();
+        let req = &fixture["request"]["body"];
+        let resp_body = &fixture["response"]["body"];
+        // Rebuild the SuiteCase from the fixture's own request (same
+        // qids, instructions, criteria — the reader must serve exactly
+        // what was captured).
+        let mut questions = Vec::new();
+        for (qid, q) in req["questions"].as_object().unwrap() {
+            let kind = match q["type"].as_str().unwrap() {
+                "noul" => QKind::Noul,
+                "choice" => QKind::Choice,
+                "score" => QKind::Score,
+                other => panic!("fixture question {qid}: unknown type {other}"),
+            };
+            questions.push(SuiteQuestion {
+                qid: qid.clone(),
+                kind,
+                instructions: q["instructions"].as_str().unwrap().into(),
+                criteria: q.get("criteria").cloned().unwrap_or(Value::Null),
+            });
+        }
+        let c = SuiteCase {
+            id: "fixture".into(),
+            state: req["state"].clone(),
+            questions,
+            gold: vec![],
+        };
+        let parsed: Value = serde_json::from_str(&resp_body.to_string()).unwrap();
+        let result = unwrap_envelope(&parsed).unwrap();
+        // The batch pin reads the REAL envelope: model + measured tokens.
+        let lane = lane_with_model("clef-2");
+        lane.observe_batch(&c, result).unwrap();
+        assert_eq!(lane.measured_input_tokens(), Some(348));
+
+        let out = map_answers_clef2(&c, result).unwrap();
+        assert_eq!(out.len(), 3);
+        // noul: scalar p(true) -> [false, true] order; the fixture pins
+        // 0.9714 (the complement is exact arithmetic).
+        let (p, pick, conf) = (&out[0].0, out[0].1, out[0].2);
+        assert!((p[0] - (1.0 - 0.9714)).abs() < 1e-12);
+        assert!((p[1] - 0.9714).abs() < 1e-12);
+        assert_eq!(pick, 1);
+        assert!((conf - 0.9714).abs() < 1e-12);
+        // choice: probabilities keyed by OUR criteria keys; the fixture
+        // pins technical 0.9985 as the pick, confidence 0.9954.
+        let keys: Vec<String> = c.questions[1]
+            .criteria
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect();
+        let (p, pick, conf) = (&out[1].0, out[1].1, out[1].2);
+        let ti = keys.iter().position(|k| k == "technical").unwrap();
+        assert!((p[ti] - 0.9985).abs() < 1e-12);
+        assert_eq!(pick, ti);
+        assert!((conf - 0.9954).abs() < 1e-12);
+        // score: level probabilities keyed by position string; the
+        // fixture pins level 3 (0.9866) as the argmax, expected score
+        // 2.9853, confidence 0.9648. The pick is the argmax level —
+        // the wire's `score` field is the expected value, not an index.
+        let (p, pick, conf) = (&out[2].0, out[2].1, out[2].2);
+        assert_eq!(p.len(), 4);
+        assert!((p[3] - 0.9866).abs() < 1e-12);
+        assert_eq!(pick, 3);
+        assert!((conf - 0.9648).abs() < 1e-12);
+    }
+
+    #[test]
+    fn clef2_missing_qid_and_foreign_shape_refuse_loud() {
+        let c = case(json!("s"), vec![("q0", QKind::Noul, "done?", Value::Null)]);
+        // answers object present but the qid absent: loud.
+        let e = map_answers_clef2(&c, &json!({"answers": {}})).unwrap_err();
+        assert!(e.contains("q0"), "{e}");
+        // no answers object at all: loud, citing the fixture.
+        let e = map_answers_clef2(&c, &json!({"model": "clef-2"})).unwrap_err();
+        assert!(e.contains("clef2_wire_v1.json"), "{e}");
+        // noul answer missing the scalar: loud.
+        let e = map_answers_clef2(&c, &json!({"answers": {"q0": {"type": "noul"}}})).unwrap_err();
+        assert!(e.contains("`noul` probability"), "{e}");
     }
 }

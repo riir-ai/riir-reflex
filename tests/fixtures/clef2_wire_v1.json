@@ -1,0 +1,85 @@
+{
+  "captured_utc": "2026-12-18T18:28:53.159Z",
+  "lane": "clef-2 (issue 138 T2; rethink 072 T2b hosted arm)",
+  "request": {
+    "path": "/client/v4/accounts/7e11517c4dd4f6e9cede7da9b60d66eb/ai/run/@cf/cloudflare/clef-2",
+    "note": "POST via the operator loopback forwarder (plan 011 A0); the bearer rides the forwarder env, never the repo",
+    "body": {
+      "model": "clef-2",
+      "state": "fixture capture: one exchange per question type (i138 T2)",
+      "questions": {
+        "f_noul": {
+          "type": "noul",
+          "instructions": "Is the sky blue?"
+        },
+        "f_choice": {
+          "type": "choice",
+          "instructions": "Which team handles a database outage?",
+          "criteria": {
+            "billing": "Payments or invoices",
+            "technical": "Bugs or outages",
+            "sales": "Plans or upgrades"
+          }
+        },
+        "f_score": {
+          "type": "score",
+          "instructions": "How severe is a full outage?",
+          "criteria": [
+            "No impact",
+            "Minor",
+            "Major",
+            "Critical"
+          ]
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "model": "clef-2",
+        "answers": {
+          "f_noul": {
+            "type": "noul",
+            "noul": 0.9714
+          },
+          "f_choice": {
+            "type": "choice",
+            "choice": "technical",
+            "probabilities": {
+              "billing": 0.0008,
+              "technical": 0.9985,
+              "sales": 0.0007
+            },
+            "confidence": 0.9954
+          },
+          "f_score": {
+            "type": "score",
+            "score": 2.9853,
+            "legend": {
+              "0": "No impact",
+              "1": "Minor",
+              "2": "Major",
+              "3": "Critical"
+            },
+            "probabilities": {
+              "0": 0.0004,
+              "1": 0.0005,
+              "2": 0.0125,
+              "3": 0.9866
+            },
+            "confidence": 0.9648
+          }
+        },
+        "usage": {
+          "input_tokens": 348,
+          "output_tokens": 0
+        }
+      },
+      "success": true,
+      "errors": [],
+      "messages": []
+    }
+  }
+}

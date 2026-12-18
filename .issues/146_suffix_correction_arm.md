@@ -1,6 +1,7 @@
 # Issue 146 — Suffix-correction arm for the drafter (Research 716 F2)
 
 **Status:** OPEN — expects NEGATIVE; closes Research 716's named calibration question either way
+**Claimed:** Bytegram@m3, 1797615901, expires 2026-12-20T17:45:01Z
 
 Origin: katgpt-rs `.research/716_Engramer_Sparse_Residual_Memory.md` — "A suffix score would need
 held-out calibration against existing option scores and abstention." This issue runs that

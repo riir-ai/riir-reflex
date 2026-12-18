@@ -503,24 +503,87 @@ pub fn build_body(case: &SuiteCase) -> Result<Value, String> {
     build_body_for(case, DEFAULT_MODEL)
 }
 
-/// The selector-aware body builder: identical to [`build_body`] except
-/// that the clef-2 selector adds the vendor schema's documented `model`
-/// selector param (`"clef-2"`, pattern `^\s*clef-2\s*$` — issue 138 T1;
-/// the schema-derived REQUIRED field, runtime-confirmed by the T2
-/// fixture / first real call). The clef/clef-flash bodies stay
-/// byte-identical to the bench-067/113/119 measured history — no field.
+/// The selector-aware body builder. clef/clef-flash keep the v1 Jev
+/// shape (questions as an ARRAY of {id, type, question, criteria} —
+/// byte-identical to the bench-067/113/119 measured-history posture).
+/// The clef-2 HOSTED wire differs twice (issue 138 T2; the captured
+/// fixture `tests/fixtures/clef2_wire_v1.json` pins it): the body adds
+/// the schema-documented `model` selector field ("clef-2", pattern
+/// `^\s*clef-2\s*$`), AND the questions ride as an OBJECT keyed by
+/// qid with {type, instructions, criteria} — the hosted REST validator
+/// refuses the array form with the misleading "required properties at
+/// '/'" 400 (measured both ways at the fixture capture; the
+/// open-weights `systemone()` accepts the array form, which is why the
+/// BF16 reference run consumed the exported bodies fine — the two
+/// endpoint spellings are disclosed in the T4 record).
 pub fn build_body_for(case: &SuiteCase, model: &str) -> Result<Value, String> {
+    if is_clef2(model) {
+        let mut questions = Map::new();
+        for q in &case.questions {
+            let mut qj = json!({
+                "type": match q.kind {
+                    QKind::Noul => "noul",
+                    QKind::Choice => "choice",
+                    QKind::Score => "score",
+                },
+                "instructions": q.instructions,
+            });
+            match q.kind {
+                QKind::Noul => {}
+                QKind::Choice => {
+                    let obj = q.criteria.as_object().ok_or_else(|| {
+                        format!("case {}: choice criteria must be an object", q.qid)
+                    })?;
+                    let mut options = Map::new();
+                    for (k, v) in obj {
+                        let desc = match v {
+                            Value::Null => k.clone(),
+                            Value::String(s) if s.is_empty() => k.clone(),
+                            Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        };
+                        options.insert(k.clone(), Value::String(desc));
+                    }
+                    qj["criteria"] = Value::Object(options);
+                }
+                QKind::Score => {
+                    let levels: Vec<String> = q
+                        .criteria
+                        .as_array()
+                        .ok_or_else(|| format!("case {}: score criteria must be a list", q.qid))?
+                        .iter()
+                        .map(|v| {
+                            v.as_str().map(str::to_string).ok_or_else(|| {
+                                format!("case {}: score level must be a string", q.qid)
+                            })
+                        })
+                        .collect::<Result<Vec<_>, String>>()?;
+                    if levels.len() < 2 {
+                        return Err(format!(
+                            "case {}: score needs at least two levels, got {}",
+                            q.qid,
+                            levels.len()
+                        ));
+                    }
+                    qj["criteria"] = json!(levels);
+                }
+            }
+            questions.insert(q.qid.clone(), qj);
+        }
+        return Ok(json!({
+            "model": "clef-2",
+            "state": case.state,
+            "questions": questions,
+        }));
+    }
     let mut questions = Vec::with_capacity(case.questions.len());
     for q in &case.questions {
         questions.push(build_question(q)?);
     }
-    let mut body = json!({
+    let body = json!({
         "state": case.state,
         "questions": questions,
     });
-    if is_clef2(model) {
-        body["model"] = json!("clef-2");
-    }
     Ok(body)
 }
 
@@ -1378,14 +1441,31 @@ mod tests {
     }
 
     #[test]
-    fn clef2_body_carries_the_model_selector_field() {
-        let c = case(json!("s"), vec![("q0", QKind::Noul, "d?", Value::Null)]);
+    fn clef2_body_carries_the_model_selector_field_and_object_questions() {
+        let c = case(
+            json!("s"),
+            vec![
+                ("q0", QKind::Noul, "d?", Value::Null),
+                ("q1", QKind::Choice, "pick", json!({"a": null, "b": "bee"})),
+                ("q2", QKind::Score, "r", json!(["lo", "hi"])),
+            ],
+        );
         let body = build_body_for(&c, "clef-2").unwrap();
         assert_eq!(body["model"], json!("clef-2"));
+        // The clef-2 HOSTED wire: questions as an OBJECT keyed by qid
+        // (the fixture pins it; the array form 400s on the validator).
+        let qs = body["questions"].as_object().expect("object questions");
+        assert_eq!(qs.len(), 3);
+        assert_eq!(qs["q0"]["type"], json!("noul"));
+        assert_eq!(qs["q0"]["instructions"], json!("d?"));
+        assert_eq!(qs["q1"]["criteria"]["a"], json!("a")); // Null -> the key
+        assert_eq!(qs["q1"]["criteria"]["b"], json!("bee"));
+        assert_eq!(qs["q2"]["criteria"], json!(["lo", "hi"]));
         // The clef/clef-flash bodies stay byte-identical to the measured
-        // bench-067/113/119 history — NO model field.
+        // bench-067/113/119 history — NO model field, ARRAY questions.
         let clef_body = build_body_for(&c, "clef").unwrap();
         assert!(clef_body.get("model").is_none());
+        assert!(clef_body["questions"].is_array());
         let flash_body = build_body_for(&c, "clef-flash").unwrap();
         assert!(flash_body.get("model").is_none());
         // The legacy wrapper keeps the default shape.

@@ -46,6 +46,10 @@ if the whole read stays under 30 minutes. Filed unowned — the claiming lane ap
 harness arm, the `engramer-rs` fit path and the derived-read ledger EACH need real context
 budget; not a drive-by. The claiming session should plan accordingly.
 
+**Related:** riir-infer issue 1349 (bytegram — the bytepatch-lane sibling of this arm, deferred,
+consumer-gated on riir-ai 1330 T1 + sprint!528) · riir-infer issue 1348 (the league-lane
+sibling census).
+
 ## Verdict (delegated, recorded)
 
 Round 1 AGREE with three fixes: (1) the mixing weight named a calibration step, fit stays inside

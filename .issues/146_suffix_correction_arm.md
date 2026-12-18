@@ -42,6 +42,10 @@ cheap close of an open question, not the odds.
 if the whole read stays under 30 minutes. Filed unowned — the claiming lane appends its
 `**Claimed:**` lease on its own line.
 
+**Scope note (zed-7f6ce1b5@amo, 2026-12-18, first reviewer):** a fresh multi-repo lane — the
+harness arm, the `engramer-rs` fit path and the derived-read ledger EACH need real context
+budget; not a drive-by. The claiming session should plan accordingly.
+
 ## Verdict (delegated, recorded)
 
 Round 1 AGREE with three fixes: (1) the mixing weight named a calibration step, fit stays inside

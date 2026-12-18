@@ -8,6 +8,7 @@ pub mod box_state;
 // law, structural at parse). Ungated + pure: serde only, no engine dep; the interpreter
 // (T2) and the cal-fit loader (T3) are the runner half's.
 pub mod derived_recipe;
+pub mod suffix_table;
 // Plan 015 T2/T3 — the derived lane's INTERPRETER over the closed algebra: the cal-only
 // fit + the composed score, deterministic (Issue-940 tie/fold laws), zero neural deps.
 // The pmi-svd compute is feature-gated (`derived_pmi_svd`); the runner half (the paired

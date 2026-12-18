@@ -563,8 +563,10 @@ pub(super) fn assemble_laya_lane_result(
         g1_verdict: None,
         drex_conf_readout: None,
         // Plan 015: the derived lane is a modelless-lane arm — the laya
-        // lanes never carry a record (the None wire law).
+        // lanes never carry a record (the None wire law). Issue 146: the
+        // suffix arm is the same class.
         derived_ab: None,
+        suffix_correction: None,
         by_question_type,
         soft_acc,
         brier_soft,

@@ -628,6 +628,7 @@ fn null_modelless<const N: usize>(
         density_gate: false,
         set_refine: None,
         derived: None,
+        suffix: None,
         gate_fit_cases_override: None,
         leak_flags: None,
     };

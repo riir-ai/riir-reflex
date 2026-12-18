@@ -260,6 +260,7 @@ fn e0_suite(spec: &SuiteSpec, dir: &Path, kn_route: bool) -> Result<E0Suite, Str
         density_gate: false,
         set_refine: None,
         derived: None,
+        suffix: None,
         gate_fit_cases_override: None,
         leak_flags: None,
     };

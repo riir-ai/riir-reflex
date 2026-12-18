@@ -301,6 +301,11 @@ pub use bm25_lane::Bm25FloorReport;
 // (`--derived-ab`), the relabel echo gate, and the durable frozen-read ledger.
 pub mod derived_lane;
 
+// Issue 146 — the suffix-correction arm (Research 716 F2): corrections-as-data
+// (engramer-rs fit), the cal token dump, the suffix frozen-read ledger.
+pub mod suffix_correction;
+pub use suffix_correction::{SuffixDumpReport, dump_cal, render_dump_markdown};
+
 // Plan 015 T4b — the derived lane's echo PROBE (cal-side, report-only):
 // both echo arms as DATA for already-frozen suites (no test read, no
 // ledger); the gate in derived_lane stays the refusal authority.
@@ -1808,6 +1813,14 @@ pub struct LaneResult {
     /// suite / the laya lanes).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub derived_ab: Option<derived_lane::DerivedAbRecord>,
+    /// Issue 146: the suffix-correction arm's record — literal-only /
+    /// suffix-corrected / base / base+existing-abstention over ONE frozen
+    /// test read, λ fit on CAL only, decline-on-miss identity asserted,
+    /// flips + the negative-edit rejection law, the held-out family slice,
+    /// and the suffix ledger stamp. Report-only (post-hoc on the lane's
+    /// own eval surface). None = the arm is off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suffix_correction: Option<suffix_correction::SuffixRecord>,
     /// Issue 024 T3: hard accuracy over the eval rows NOT leak-flagged —
     /// the same forced-row walk `hard` reads, restricted to the unflagged
     /// cases. None = feature off / suite out of scope / every row flagged
@@ -3576,6 +3589,9 @@ struct ModellessInput<'a> {
     /// ledger posture. None = the arm is off for this suite (no recipe
     /// row for it, or the flag absent).
     pub derived: Option<derived_lane::DerivedArm<'a>>,
+    /// Issue 146: the suffix-correction arm's wiring. None = the arm is
+    /// off (the default).
+    pub suffix: Option<suffix_correction::SuffixArm>,
     /// The gate-fit slice OVERRIDE (rethink plan 018's `--cal-from-val`
     /// defect-repair): the fused-gate thresholds fit on THESE cases instead
     /// of the stratified selection slice, while the corpus stays `train`
@@ -5289,7 +5305,22 @@ fn run_modelless<const N: usize>(
         None => None,
     };
 
-    // Issue 057: the digest covers exactly the timed engine's corpus — the
+    // Issue 146: the suffix-correction arm — post-hoc on the SAME eval
+    // surfaces the derived seat consumed (raw test, raw cal, the
+    // calibrated-gate test eval). One frozen test read under the suffix
+    // ledger; the engine is untouched.
+    let suffix_record = match inp.suffix.as_ref() {
+        Some(arm) => Some(suffix_correction::suffix_pass(
+            arm,
+            spec.name,
+            &suite.cases,
+            &cal_cases,
+            &raw_eval,
+            &cal_eval,
+            &cal_eval_test,
+        )?),
+        None => None,
+    };
     // capped drafter docs + the count-table sets when the final posture
     // arms them (`fitted_cfg_for_transductive` is the same cfg every
     // `build_at_posture` call ran; the timed engines carry no extra_nb).
@@ -5521,6 +5552,7 @@ fn run_modelless<const N: usize>(
             // report-only, over the SAME frozen test read the row
             // publishes (the incumbent arm IS this row's raw read).
             derived_ab: derived_record,
+            suffix_correction: suffix_record,
         },
         modelless_questions,
     ))
@@ -6850,6 +6882,7 @@ pub mod seat {
             density_gate: false,
             set_refine: None,
             derived: None,
+            suffix: None,
             leak_flags: None,
         };
         let fp = super::fit_posture_inner::<N>(&inp)?;
@@ -7524,6 +7557,18 @@ pub struct RunOptions {
     /// prior (suite, split) ledger entry no longer refuses, and the new
     /// entry discloses the record it superseded. Never a default.
     pub derived_new_holdout: bool,
+    /// Issue 146: `--suffix-correction <dir>` — the suffix-correction
+    /// arm's table directory (per-suite `<suite>.suffix_table.json`
+    /// fitted out-of-tree by engramer-rs). None = the arm is off (the
+    /// default). MEASUREMENT-ONLY: post-hoc on the harness's own eval
+    /// surface; the engine and the serving path are untouched.
+    pub suffix_correction: Option<PathBuf>,
+    /// `--suffix-ledger <path>` — the suffix lane's frozen-read ledger
+    /// file. None = the lane default (`.benchmarks/suffix_read_ledger.json`).
+    pub suffix_ledger: Option<PathBuf>,
+    /// `--suffix-new-holdout` — declare a NEW holdout for this run (same
+    /// law as the derived lane's flag). Never a default.
+    pub suffix_new_holdout: bool,
     /// Fitted per-label head blend scale for the modelless lane (issue 030
     /// lever 4; `--head-scale`). 0.0 = OFF — the byte-identical pre-head
     /// posture and the published baseline. MEASUREMENT-ONLY knob: a run at
@@ -7743,9 +7788,15 @@ impl RunOptions {
             derived_ab: None,
             derived_ledger: None,
             derived_new_holdout: false,
+            // Issue 146: the suffix-correction arm is OFF by default (no
+            // table dir, the lane-default ledger path, no holdout declare).
+            suffix_correction: None,
+            suffix_ledger: None,
+            suffix_new_holdout: false,
         }
     }
 
+    /// Issue 146: the suffix-correction arm's wiring (table dir + ledger
     /// This suite's derived arm (`--derived-ab`): the matching recipe row
     /// + the ledger posture. None when the flag is off or no recipe row
     ///   names this suite (the arm is silent for it — the other suites run
@@ -7760,6 +7811,22 @@ impl RunOptions {
                 .clone()
                 .unwrap_or_else(|| PathBuf::from(".benchmarks/derived_read_ledger.json")),
             new_holdout: self.derived_new_holdout,
+        })
+    }
+
+    /// Issue 146: the suffix-correction arm's wiring (table dir + ledger
+    /// posture). Per-suite gating lives in the pass — a suite whose table
+    /// file is absent refuses loud (the arm is armed for the RUN, not
+    /// seated per suite).
+    pub fn suffix_arm(&self) -> Option<suffix_correction::SuffixArm> {
+        let table_dir = self.suffix_correction.as_ref()?;
+        Some(suffix_correction::SuffixArm {
+            table_dir: table_dir.clone(),
+            ledger_path: self
+                .suffix_ledger
+                .clone()
+                .unwrap_or_else(|| PathBuf::from(suffix_correction::DEFAULT_LEDGER_PATH)),
+            new_holdout: self.suffix_new_holdout,
         })
     }
 }

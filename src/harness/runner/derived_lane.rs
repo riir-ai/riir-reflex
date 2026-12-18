@@ -325,7 +325,7 @@ fn digest_hex(bytes: &[u8]) -> String {
 /// The split hash: BLAKE3 over the test split's case-id sequence, each id
 /// followed by a 0x00 separator (the ids are positional spellings — the
 /// sequence IS the split identity, per the harness's split law).
-fn split_digest_of(suite: &str, cases: &[SuiteCase]) -> String {
+pub(crate) fn split_digest_of(suite: &str, cases: &[SuiteCase]) -> String {
     let mut h = Hasher::new();
     h.update(suite.as_bytes());
     h.update(&[0u8]);

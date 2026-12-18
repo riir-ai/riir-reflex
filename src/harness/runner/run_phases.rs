@@ -803,6 +803,7 @@ fn run_modelless_suite(
             }
         },
         derived: opts.derived_arm(spec.name),
+        suffix: opts.suffix_arm(),
     };
     macro_rules! dispatch {
         ($n:literal) => {

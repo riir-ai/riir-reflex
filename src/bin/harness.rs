@@ -451,6 +451,8 @@ fn harness_main() {
     // reads).
     let mut derived_echo_probe = false;
     let mut derived_ab_path = String::new();
+    // Issue 146 — the suffix-correction arm + its cal-dump exclusive mode.
+    let mut suffix_dump: Option<std::path::PathBuf> = None;
     // Issue 093 — the CorpusDistanceGate drift diagnostic (exclusive
     // early-exit mode; REPORT-ONLY — the issue's own no-lever-without-a-
     // measured-curve law).
@@ -754,6 +756,34 @@ fn harness_main() {
                 opts.derived_ledger = Some(std::path::PathBuf::from(path));
             }
             "--derived-new-holdout" => opts.derived_new_holdout = true,
+            // Issue 146 — the suffix-correction arm (corrections-as-data;
+            // the table dir holds <suite>.suffix_table.json + the cal dumps
+            // the provenance law re-hashes).
+            "--suffix-correction" => {
+                i += 1;
+                let path = args
+                    .get(i)
+                    .unwrap_or_else(|| die("--suffix-correction needs a table directory"))
+                    .clone();
+                opts.suffix_correction = Some(std::path::PathBuf::from(path));
+            }
+            "--suffix-ledger" => {
+                i += 1;
+                let path = args
+                    .get(i)
+                    .unwrap_or_else(|| die("--suffix-ledger needs a path"))
+                    .clone();
+                opts.suffix_ledger = Some(std::path::PathBuf::from(path));
+            }
+            "--suffix-new-holdout" => opts.suffix_new_holdout = true,
+            "--suffix-dump-cal" => {
+                i += 1;
+                let path = args
+                    .get(i)
+                    .unwrap_or_else(|| die("--suffix-dump-cal needs an output directory"))
+                    .clone();
+                suffix_dump = Some(std::path::PathBuf::from(path));
+            }
             "--nli-feature-ab" => opts.nli_feature_ab = true,
             "--nli-m1" => opts.nli_m1 = true,
             #[cfg(feature = "mc_ensemble")]
@@ -1655,8 +1685,16 @@ fn harness_main() {
     #[cfg(feature = "twt_profile")]
     if truncation_probe {
         let topts = runner::TruncationProbeOptions {
-            max_cases: if depth_max_cases == 0 { 100 } else { depth_max_cases },
-            max_cal_cases: if trunc_cal_cases == 0 { 200 } else { trunc_cal_cases },
+            max_cases: if depth_max_cases == 0 {
+                100
+            } else {
+                depth_max_cases
+            },
+            max_cal_cases: if trunc_cal_cases == 0 {
+                200
+            } else {
+                trunc_cal_cases
+            },
         };
         println!(
             "harness --truncation-probe: datasets {} · suites {:?} · ≤{} eval / ≤{} cal \
@@ -1980,6 +2018,51 @@ fn harness_main() {
             out.skipped.len(),
             json_path.display(),
             md_path.display()
+        );
+        return;
+    }
+    // Issue 146 — the suffix-correction arm's cal dump: exclusive
+    // early-exit mode (per-suite token dumps + vocab + meta + blake3
+    // sidecar for the out-of-tree engramer-rs fit; no test read, no
+    // ledger).
+    if let Some(dump_dir) = suffix_dump {
+        if opts.suites.is_empty() {
+            die(
+                "--suffix-dump-cal needs --suites (the dump is per-suite; the held-out family is a per-suite decision)",
+            );
+        }
+        println!(
+            "harness --suffix-dump-cal: datasets {} · suites {:?} · out {} · \
+             lane: cal token dump (i146 — the fit is engramer-rs's, not this crate's)",
+            opts.datasets_dir.display(),
+            opts.suites,
+            dump_dir.display(),
+        );
+        let out = match runner::dump_cal(&opts, &dump_dir) {
+            Ok(r) => r,
+            Err(e) => die(&e),
+        };
+        if let Err(e) = std::fs::create_dir_all(&dump_dir) {
+            die(&format!("create {}: {e}", dump_dir.display()));
+        }
+        let json_path = dump_dir.join("suffix_cal_dump.json");
+        let md_path = dump_dir.join("SUFFIX_DUMP.md");
+        let json = serde_json::to_string_pretty(&out).expect("suffix dump serialize");
+        let md = runner::render_dump_markdown(&out);
+        if let Err(e) = std::fs::write(&json_path, json) {
+            die(&format!("write {}: {e}", json_path.display()));
+        }
+        if let Err(e) = std::fs::write(&md_path, &md) {
+            die(&format!("write {}: {e}", md_path.display()));
+        }
+        print!("{md}");
+        println!(
+            "harness --suffix-dump-cal: DONE — {} suite(s), {} skipped; wrote {} + {} · next: engramer-rs examples/fit_suite.rs, then --suffix-correction {}",
+            out.suites.len(),
+            out.skipped.len(),
+            json_path.display(),
+            md_path.display(),
+            dump_dir.display(),
         );
         return;
     }

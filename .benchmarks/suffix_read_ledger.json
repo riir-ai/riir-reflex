@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "entries": [
+    {
+      "suite": "banking77",
+      "split_digest": "2960188761019cad494363859cf1b38e3a583fa81388efa3e0a75aba1950e38f",
+      "table_digest": "d92664e9b3b22c5007d0c8f3557e345ab87855af58b5ef710eef8ee8193dbd66",
+      "stamped_at_unix": 1797617679,
+      "literal_acc": 0.394,
+      "corrected_acc": 0.328,
+      "delta_acc": -0.066,
+      "new_holdout": false,
+      "supersedes": null
+    },
+    {
+      "suite": "banking77",
+      "split_digest": "2960188761019cad494363859cf1b38e3a583fa81388efa3e0a75aba1950e38f",
+      "table_digest": "d92664e9b3b22c5007d0c8f3557e345ab87855af58b5ef710eef8ee8193dbd66",
+      "stamped_at_unix": 1797617773,
+      "literal_acc": 0.394,
+      "corrected_acc": 0.328,
+      "delta_acc": -0.066,
+      "new_holdout": true,
+      "supersedes": "d92664e9b3b22c5007d0c8f3557e345ab87855af58b5ef710eef8ee8193dbd66@1797617679"
+    }
+  ]
+}

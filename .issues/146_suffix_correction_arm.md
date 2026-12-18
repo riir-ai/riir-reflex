@@ -1,7 +1,7 @@
 # Issue 146 — Suffix-correction arm for the drafter (Research 716 F2)
 
-**Status:** OPEN — expects NEGATIVE; closes Research 716's named calibration question either way
-**Claimed:** Bytegram@m3, 1797615901, expires 2026-12-20T17:45:01Z
+**Status:** CLOSED NEGATIVE — bench 215 (2026-12-19); the one frozen test read landed and REJECTED the combination (the negative retires Research 716's calibration question either way)
+**Lease closed:** Bytegram@m3, 1797615901, expires 2026-12-20T17:45:01Z — closed same day by bench 215 (claim record: Bytegram@m3, epoch 1797615901, was expires 2026-12-20T17:45:01+00:00)
 
 Origin: katgpt-rs `.research/716_Engramer_Sparse_Residual_Memory.md` — "A suffix score would need
 held-out calibration against existing option scores and abstention." This issue runs that
@@ -24,16 +24,18 @@ fixes, round 2 AGREE — all three fixes incorporated below.
 
 ## Tasks
 
-- [ ] Harness arm: per-suite suffix-keyed additive correction on drafter scores; decline on miss
+- [x] Harness arm: per-suite suffix-keyed additive correction on drafter scores; decline on miss
       (the Engramer law — a suffix with no informative row leaves the drafter's scores untouched)
-- [ ] ONE frozen test read per (suite, split) via the derived read ledger (`--derived-new-holdout`
-      if superseding); hold out ≥1 ENTIRE wording family (Research 716's own law)
-- [ ] Four arms on identical prompts: literal-only / suffix-corrected / base / base+existing-
-      abstention; paired LB95; negative acceptance counted separately for the corrected arm
-- [ ] Rejection law (Research 716, verbatim): reject the combination if recall improves by editing
-      more negatives
-- [ ] Close with the read recorded in `.benchmarks/` either way; a negative retires the question; a
-      positive files its own GOAT plan
+      — `src/harness/runner/suffix_correction.rs` + `src/harness/suffix_table.rs` + `--suffix-correction`;
+      post-hoc on the lane's own eval surface, engine untouched; decline-identity asserted per question
+- [x] ONE frozen test read per (suite, split) via its own suffix read ledger (`.benchmarks/suffix_read_ledger.json`;
+      same shape as the derived ledger, never mutating it); hold out ≥1 ENTIRE wording family — the largest cal
+      family ("how do i", 7 cal docs excluded from the fit; its test slice reported separately)
+- [x] Four arms on identical prompts: literal-only 0.3940 / suffix-corrected 0.3280 / base 0.2600 /
+      base+existing-abstention 0.5485 (+ corrected×gate-mask 0.2020); paired LB95 −11.58 pp
+- [x] Rejection law (Research 716, verbatim): **FIRED — REJECTED** (recall +31 bought with −64 negative edits)
+- [x] Close with the read recorded in `.benchmarks/` either way — **NEGATIVE recorded** (`.benchmarks/215_suffix_correction_arm/RESULTS.md`);
+      the question retires; no GOAT plan files
 
 **Prior (expect negative):** corpus-cap i013, accuracy-lever i044, NLI pair-features i047 —
 REFUTED; set-refine i090 C2, routing-state i107, pick-latch i116 — NEGATIVE. The value is the

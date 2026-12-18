@@ -1658,6 +1658,47 @@ pub(super) fn run_clef_lane(
         cases = &suite.cases[..cut];
     }
 
+    // The clef-2 hosted validator refuses a choice question whose
+    // criteria dictionary carries fewer than 2 options (issue 138 T4
+    // contact cell: HTTP 422 code 3030, "Dictionary should have at least
+    // 2 items"). Pre-screen BEFORE the census (spend-honest): partition
+    // the answerable cases and run the subset — deterministic,
+    // pre-detected, never a mid-run death; the skip is disclosed on the
+    // lane line and rides the pin summary into the record string. The
+    // v1 array wire was never validated against the hosted route; its
+    // posture stays unfiltered.
+    let clef2_hosted = lane.http_lane().map(|l| l.is_clef2()).unwrap_or(false);
+    let mut skipped_single_option = 0usize;
+    let run_cases: Vec<SuiteCase> = if clef2_hosted {
+        let filtered: Vec<SuiteCase> = cases
+            .iter()
+            .filter(|c| {
+                let ok = c.questions.iter().all(|q| match q.kind {
+                    QKind::Choice => q.criteria.as_object().is_some_and(|m| m.len() >= 2),
+                    _ => true,
+                });
+                if !ok {
+                    skipped_single_option += 1;
+                }
+                ok
+            })
+            .cloned()
+            .collect();
+        if skipped_single_option > 0 {
+            eprintln!(
+                "    [clef-2] pre-screen: {skipped_single_option}/{} case(s) carry a \
+                 sub-2-option choice question — the hosted validator refuses \
+                 them (422 code 3030); running the answerable subset, skip \
+                 disclosed in the record",
+                cases.len()
+            );
+        }
+        filtered
+    } else {
+        cases.to_vec()
+    };
+    let cases: &[SuiteCase] = &run_cases;
+
     // The spend ceiling (plan 011 A6): pricing is undisclosed, so a run
     // above the default smoke cap REFUSES unless explicitly overridden.
     // LOCAL-arm law: the ceiling is an HTTP-arm law (undisclosed HOSTED
@@ -1740,7 +1781,16 @@ pub(super) fn run_clef_lane(
                     CEIL = crate::lanes::clef::CEILING_ENV,
                 ));
             }
-            lane.batch_pin_summary()
+            lane.batch_pin_summary().map(|pin| {
+                if skipped_single_option > 0 {
+                    format!(
+                        "{pin}; skipped {skipped_single_option} sub-2-option \
+                             case(s) (vendor >=2-option validation)"
+                    )
+                } else {
+                    pin
+                }
+            })
         }
         None => None,
     };

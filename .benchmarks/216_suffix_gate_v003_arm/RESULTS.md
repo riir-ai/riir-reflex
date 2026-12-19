@@ -42,6 +42,10 @@
 
 **UNMEASURABLE — the bench 215 REJECTED verdict stands.** The suffix-correction question (Research 716 F2) stays retired; the ver.0.03 port changes nothing about the decision-use verdict. The deferred bytegram sibling (riir-infer 1349) keeps its own consumer gate; this record is evidence for ITS seat-b note (a pre-classifier counted rung needs a different bar — and, per the census, a different calibration source than the cal split).
 
+## Finality verdict (owner-asked, 2026-12-19)
+
+Delegated verdict round 1 **AGREE** (session `19b2dd67-ccc0-4058-8789-7f6da436a6e2`): the UNMEASURABLE close is sound and final. Statistical grounding: with cal hurt n = 3, the smallest false-positive rate a τ threshold can distinguish is ~1/3 — `max_fpr = 0.05` cannot be estimated on this split (zero hurt of 3 still carries a one-sided 95% upper bound ≈ 0.63). Adjudicated paths: (a) split rotation — in-sample, cal lacks the hurt class; (b) oracle-gate read — a third test-split read, and its ceiling needs no read (arithmetic: 0.3940 + 31/500 ≈ **0.456**, not a claim); (c) K-fold over cal+test — every fold overlaps the frozen split; (d) fresh holdout — a new question (banking77-only scope); (f) cross-fit-on-cal — a new mechanism, underpowered (~1 application/row/fold; 107 supported rows / 141 applications), still needing a third test read. **The gate is unproven on this surface, not disproven; the bench 215 REJECTED verdict stands by pre-registration.** Reopen: a fresh-holdout NEW question pre-registering a hurt-count floor ≈ ≥ 3/FPR + cross-fitted out-of-fold calibration from the first read (forward law: riir-infer issue 1349 seat-b).
+
 ## Records
 
 - Gate arm + census + sweep + cal pin: `src/harness/runner/suffix_correction.rs` (GateCensus / GateArmRecord / `gate_tau_sweep` / `gated_picks` + the bench 215 canary guard), `src/harness/suffix_table.rs` (`corrections_for_row` — the row-identifying walk; `corrections_for` is its bool spelling).

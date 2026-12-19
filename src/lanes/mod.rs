@@ -44,6 +44,14 @@ pub mod drex;
 // the same import law). License `other`/lfm1.0: measurement only (the
 // license law in the module doc).
 pub mod d1;
+// Issue 148 (from .research/021): the Cyborg-LM comparison lane — the
+// engine's own `cyborg-clm rollouts` BATCH interface as a JSONL subprocess
+// (native-only: `std::process`; GPL-3.0 engine external-process only,
+// Gemma Model Derivative checkpoints — measurement only, the license law
+// in the module doc). Ungated: the same import law (`suites` + std +
+// serde_json; no HTTP client — the subprocess IS the transport).
+#[cfg(all(feature = "modelless", not(target_arch = "wasm32")))]
+pub mod cyborg;
 // Issue 082: the pplx-decider comparison lane — the drex/TypeSafe
 // `/v1/systemone` shape against Perplexity's autojev server (their source
 // ships IN the model repo; Apache-2.0 UNGATED — teacher-eligible, unlike

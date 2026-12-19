@@ -1036,6 +1036,156 @@ impl TeacherWireLane for crate::lanes::elephant::ElephantLane {
     }
 }
 
+/// The Cyborg-LM comparison lane (Issue 148): the engine's own
+/// `cyborg-clm rollouts` batch interface as a JSONL subprocess — the
+/// ANTI-HTTP lane of the family. One subprocess per capped batch (the
+/// program sandbox boots once, ~30 s), every case rendered to the
+/// committed MC-letter prompt, continuations mapped by the exact-match
+/// law in [`crate::lanes::cyborg`]. MEASUREMENT-ONLY: GPL-3.0 engine,
+/// Gemma Model Derivative checkpoints — adoption fail-closed.
+pub(super) fn run_cyborg_lane(
+    suite: &Suite,
+    laya_max_questions: usize,
+    leak_flags: Option<&[bool]>,
+) -> Result<LaneResult, String> {
+    use crate::lanes::cyborg::CyborgLane;
+
+    let t_start = Instant::now();
+    let lane = CyborgLane::from_env()?;
+    eprintln!("    [cyborg] {}", lane.info());
+
+    // The trim law (the gliner lane's law): the SAME question cap as the
+    // laya lanes FIRST (when armed), then the spend ceiling — which CUTS
+    // the batch, it does not refuse: the ceiling here is a safety cap on a
+    // LOCAL zero-marginal-cost box (the hosted lanes refuse because their
+    // spend is money; this lane's spend is minutes — the cut is the
+    // disclosed default posture, CYBORG_ALLOW_UNCAPPED=1 lifts it).
+    let mut cases: &[SuiteCase] = &suite.cases;
+    if laya_max_questions > 0 {
+        let mut n = 0usize;
+        let mut cut = suite.cases.len();
+        for (i, c) in suite.cases.iter().enumerate() {
+            n += c.questions.len();
+            if n >= laya_max_questions {
+                cut = i + 1;
+                break;
+            }
+        }
+        cases = &suite.cases[..cut];
+    }
+    let max_cases = std::env::var(crate::lanes::cyborg::MAX_CASES_ENV)
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(crate::lanes::cyborg::DEFAULT_MAX_CASES);
+    if std::env::var(crate::lanes::cyborg::UNCAPPED_ENV).is_ok_and(|v| v == "1") {
+        eprintln!(
+            "    [cyborg] uncapped posture recorded (CYBORG_ALLOW_UNCAPPED=1): \
+             {} cases (the local zero-marginal-cost posture)",
+            cases.len()
+        );
+    } else {
+        let mut served = 0usize;
+        let mut cut = cases.len();
+        for (i, c) in cases.iter().enumerate() {
+            served += c.questions.len();
+            if served >= max_cases {
+                cut = i + 1;
+                break;
+            }
+        }
+        if cut < cases.len() {
+            eprintln!(
+                "    [cyborg] spend ceiling: cutting to {max_cases} questions \
+                 (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)"
+            );
+        }
+        cases = &cases[..cut];
+    }
+
+    // ONE batch: render + subprocess + parse + project. Determinism: the
+    // observed-repeat of the WHOLE batch once (a batch lane cannot rerun
+    // ten cases in isolation; temp-0 promises the repeat — the doubled
+    // batch cost is disclosed in the lane line).
+    let (answers, wall, refusals, agreement) = lane.decide_batch(cases)?;
+    let (answers2, _wall2, _r2, _a2) = lane.decide_batch(cases)?;
+    let mut determinism_ok = true;
+    let mut determinism_n = 0usize;
+    for (a1, a2) in answers.iter().zip(answers2.iter()) {
+        for ((p1, k1), (p2, k2)) in a1.iter().zip(a2.iter()) {
+            determinism_n += 1;
+            if p1 != p2 || k1 != k2 {
+                determinism_ok = false;
+            }
+        }
+    }
+
+    let mut probs: Vec<Vec<Vec<f64>>> = Vec::with_capacity(cases.len());
+    let mut picks: Vec<Vec<usize>> = Vec::with_capacity(cases.len());
+    let mut confs: Vec<Vec<f64>> = Vec::with_capacity(cases.len());
+    let per_case_ms = if cases.is_empty() {
+        0u64
+    } else {
+        ((wall * 1000.0) / cases.len() as f64) as u64
+    };
+    let mut n_questions = 0usize;
+    for (ci, case) in cases.iter().enumerate() {
+        let mut cprobs = Vec::with_capacity(case.questions.len());
+        let mut cpicks = Vec::with_capacity(case.questions.len());
+        let mut cconfs = Vec::with_capacity(case.questions.len());
+        for (qi, q) in case.questions.iter().enumerate() {
+            n_questions += 1;
+            let (p, pick) = answers
+                .get(ci)
+                .and_then(|c| c.get(qi))
+                .cloned()
+                .unwrap_or_else(|| {
+                    (
+                        vec![0.0; q.criteria.as_object().map_or(1, |m| m.len())],
+                        None,
+                    )
+                });
+            // A refusal encodes uniform: its argmax (the first index) is
+            // the deterministic, disclosed encoding — the count rides the
+            // metrics line.
+            let probs_row = if p.iter().all(|&v| v == 0.0) && pick.is_none() {
+                let n = p.len().max(1);
+                vec![1.0 / n as f64; n]
+            } else {
+                p
+            };
+            cprobs.push(probs_row);
+            cpicks.push(pick.unwrap_or(0));
+            // No confidence surface exists (the disclosed divergence): the
+            // readout pairs read 1.0 — a constant column, disclosed in the
+            // lane line; the ECE cell over it is vacuous by construction.
+            cconfs.push(if pick.is_some() { 1.0 } else { 0.0 });
+        }
+        probs.push(cprobs);
+        picks.push(cpicks);
+        confs.push(cconfs);
+    }
+    eprintln!(
+        "    [cyborg] batch wall {wall:.1} s · refusals {refusals}/{n_questions} · \
+         plain-agreement {agreement}/{n_questions} · det {}",
+        if determinism_ok { "✓" } else { "✗" }
+    );
+
+    Ok(assemble_laya_lane_result(
+        "cyborg",
+        lane.checkpoint_name(),
+        suite.name,
+        cases,
+        leak_flags.map(|f| &f[..cases.len()]),
+        probs,
+        picks,
+        confs,
+        vec![per_case_ms; cases.len()],
+        Some(determinism_ok),
+        Some(determinism_n),
+        t_start.elapsed().as_secs_f64(),
+    ))
+}
+
 /// The elephant lane's thin construction + delegation (the shared core is
 /// [`run_teacher_wire_lane`]). The SELF-HOSTED twin of
 /// [`run_mammoth_lane`]: same loop, our reference server, no creds gate —

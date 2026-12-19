@@ -130,7 +130,7 @@ impl SqThresholdPolicy {
 
 #[cfg(test)]
 mod tests {
-    use super::{SqPolicyDecision as D, SqThresholdPolicy, SQ_CONFIDENCE_HONESTY};
+    use super::{SQ_CONFIDENCE_HONESTY, SqPolicyDecision as D, SqThresholdPolicy};
 
     #[test]
     fn pinned_defaults_and_honesty_line() {
@@ -148,7 +148,11 @@ mod tests {
     fn noul_dead_zone_boundaries() {
         let p = SqThresholdPolicy::default();
         assert_eq!(p.decide_noul(1.0), D::Answer(0));
-        assert_eq!(p.decide_noul(0.80), D::Answer(0), "trigger_min is inclusive");
+        assert_eq!(
+            p.decide_noul(0.80),
+            D::Answer(0),
+            "trigger_min is inclusive"
+        );
         assert_eq!(p.decide_noul(0.7999), D::Indeterminate);
         assert_eq!(p.decide_noul(0.2001), D::Indeterminate);
         assert_eq!(p.decide_noul(0.20), D::Answer(1), "clear_max is inclusive");

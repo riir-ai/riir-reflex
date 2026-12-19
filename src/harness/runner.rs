@@ -2530,6 +2530,13 @@ pub struct SuiteResult {
     /// measurement. Absent when the lane did not run.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elephant: Option<LaneResult>,
+    /// Issue 148 (reflex Research 021 track A): the Cyborg-LM comparison
+    /// lane's row — Gemma-3-270M blocks 0-3 replaced by published program
+    /// checkpoints (Gemma Model Derivatives, MEASUREMENT-ONLY) measured on
+    /// our decision suites via the engine's own `rollouts` batch interface
+    /// (JSONL subprocess). Absent when the lane did not run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cyborg: Option<LaneResult>,
     /// rethink Issue 038 / Research 013: the OpenDecider-nano SELF-HOSTED
     /// comparison lane's row — the third encoder-candidate's P0 admission
     /// rig (Apache-2.0, ~400M Ettin-encoder-400m + MLP decision head) via
@@ -2709,6 +2716,10 @@ pub struct RunMeta {
     /// engine dtype/attention/fork_mode ride the /health provenance — a
     /// causal serve can never hide, the 635 lesson).
     pub elephant_lane: String,
+    /// The Cyborg-LM lane's posture disclosure (Issue 148): the checkpoint
+    /// arm + config + license walls when it ran; the bring-up recipe when
+    /// it did not.
+    pub cyborg_lane: String,
     /// The opendecider lane's posture disclosure (rethink Issue 038).
     pub opendecider_lane: String,
     /// Whether the PAW comparison lane ran (Issue 033), and its posture
@@ -7421,6 +7432,18 @@ pub struct RunOptions {
     /// capture passes ride it). An unreachable server is a LOUD error,
     /// never a silent skip. Default off.
     pub elephant: bool,
+    /// Also run the Cyborg-LM comparison lane (Issue 148, from reflex
+    /// Research 021 track A): the published Gemma-3-270M block-replacement
+    /// checkpoints (Gemma Model Derivatives — MEASUREMENT-ONLY, adoption
+    /// fail-closed) through THEIR engine's `cyborg-clm rollouts` batch
+    /// interface as a JSONL subprocess (GPL-3.0 engine, external process
+    /// only). The engine root defaults to `.raw/cyborg-language-models`
+    /// (`CYBORG_ROOT`); the bring-up recipe + the config footguns live in
+    /// Issue 148. The spend ceiling defaults to 50 cases per suite
+    /// (`CYBORG_ALLOW_UNCAPPED=1` records the local posture). A missing
+    /// engine is a LOUD construction refusal, never a silent skip. Default
+    /// off.
+    pub cyborg: bool,
     /// Also run the OpenDecider-nano self-hosted comparison lane (rethink
     /// Issue 038 / Research 013 — the third encoder-candidate's P0
     /// admission rig): their `opendecider serve` (pip
@@ -7749,6 +7772,7 @@ impl RunOptions {
             startlux: false,
             mammoth: false,
             elephant: false,
+            cyborg: false,
             opendecider: false,
             sensenova: false,
             paw: false,

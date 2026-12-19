@@ -1216,6 +1216,7 @@ fn harness_main() {
             "--startlux" => opts.startlux = true,
             "--mammoth" => opts.mammoth = true,
             "--elephant" => opts.elephant = true,
+            "--cyborg" => opts.cyborg = true,
             "--opendecider" => opts.opendecider = true,
             "--paw" => opts.paw = true,
             "--paw-local" => opts.paw_local = true,

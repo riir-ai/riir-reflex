@@ -204,6 +204,7 @@ struct ComparisonLanes {
     startlux: Option<LaneResult>,
     mammoth: Option<LaneResult>,
     elephant: Option<LaneResult>,
+    cyborg: Option<LaneResult>,
     opendecider: Option<LaneResult>,
     sensenova: Option<LaneResult>,
     paw: Option<crate::lanes::paw::PawLaneResult>,
@@ -449,6 +450,7 @@ fn run_suite(spec: &SuiteSpec, opts: &RunOptions, errors: &mut Vec<String>) -> O
         startlux: comparison.startlux,
         mammoth: comparison.mammoth,
         elephant: comparison.elephant,
+        cyborg: comparison.cyborg,
         opendecider: comparison.opendecider,
         sensenova: comparison.sensenova,
         paw: comparison.paw,
@@ -1110,6 +1112,16 @@ fn run_comparison_lanes(
         elephant: if opts.elephant {
             run_comparison_lane("elephant", spec.name, errors, || {
                 run_elephant_lane(&prepared.suite, opts.laya_max_questions, leak_flags)
+            })
+        } else {
+            None
+        },
+        // Cyborg-LM comparison lane (Issue 148): the published block-
+        // replacement checkpoints through their `rollouts` batch interface
+        // (JSONL subprocess; MEASUREMENT-ONLY — Gemma Model Derivatives).
+        cyborg: if opts.cyborg {
+            run_comparison_lane("cyborg", spec.name, errors, || {
+                run_cyborg_lane(&prepared.suite, opts.laya_max_questions, leak_flags)
             })
         } else {
             None
@@ -1847,6 +1859,48 @@ fn build_meta(opts: &RunOptions, box_start: crate::harness::box_state::BoxState)
              scripts/elephant_server.py under the qev venv on ELEPHANT_SERVE_URL, \
              default http://127.0.0.1:8096 — rethink Issue 032 T10.2, riir-train \
              640 T2(a) records the exact venv + weight pin)"
+                .to_string()
+        },
+        cyborg_lane: if opts.cyborg {
+            let posture = crate::lanes::cyborg::CyborgLane::from_env()
+                .map(|l| l.info())
+                .unwrap_or_else(|e| format!("(not armed: {e})"));
+            format!(
+                "on — the Cyborg-LM comparison lane (Issue 148, reflex Research \
+                 021 track A): Gemma-3-270M blocks 0-3 replaced by published \
+                 program checkpoints via THEIR engine's `cyborg-clm rollouts` \
+                 batch interface — ONE JSONL subprocess per capped batch, the \
+                 program sandbox boots once (23,557 programs, ~30 s on 4 \
+                 workers); {posture}: the committed MC-letter rendering for \
+                 every suite (options in criteria insertion order, \
+                 spreadsheet letters wrapping past Z — banking77 is 77-way, \
+                 the stress cell), the PAW exact-match law (first standalone \
+                 letter, else an unambiguous option-key prefix; anything else \
+                 a counted REFUSAL — the uniform-probs encoding enters the hard \
+                 metrics at its deterministic argmax, the refusal count rides \
+                 the metrics line beside it, never guessed), one-hot \
+                 answers with NO confidence columns (a greedy continuation \
+                 has no probability surface — the disclosed divergence); \
+                 score/noul questions are loud per-question refusals (the \
+                 smoke suites are choice-only); determinism = the observed- \
+                 repeat of the WHOLE batch once (temp-0 promises it; the \
+                 doubled batch cost is disclosed); the plain-Gemma agreement \
+                 count rides the metrics line (the fidelity→utility read's \
+                 raw material — where the replacement changed the answer); \
+                 latency columns on a shared CPU box are characterization, \
+                 never a claim (the bench-162 quarantine law); the batch \
+                 CUTS at CYBORG_SMOKE_MAX_CASES (default 50 — the local \
+                 box's safety cap, not a money cap; \
+                 CYBORG_ALLOW_UNCAPPED=1 lifts the cut); MEASUREMENT-ONLY: \
+                 engine GPL-3.0 external process, checkpoints = Gemma Model \
+                 Derivatives — adoption fail-closed"
+            )
+        } else {
+            "off (pass --cyborg to add the Cyborg-LM comparison lane; the \
+             engine clone lives at .raw/cyborg-language-models after the \
+             Issue-148 bring-up recipe — uv venv --python 3.13 && uv sync, \
+             wasmtime, the 4.7 GB dataset at revision 5ae88d77; CYBORG_ROOT \
+             / CYBORG_CONFIG / CYBORG_CHECKPOINT override)"
                 .to_string()
         },
         opendecider_lane: if opts.opendecider {

@@ -39,11 +39,11 @@ side lives out-of-tree in [engramer-rs](https://github.com/katopz/engramer-rs)
 (`examples/fit_suite.rs`):
 
 - upstream: [Summer110622/Engramer](https://github.com/Summer110622/Engramer)
-- upstream-pin: `5fa9ef421521936881c7a5ce3aa2789ae7b97ec2` (ver.0.02) — the
-  commit the port measured against
+- upstream-pin: `dbb9cd1af74257a93d5482c61569f0541585cce2` (ver.0.03) — the
+  commit the port is verified against (re-synced from ver.0.02 on 2026-12-19)
 - upstream-checked: `dbb9cd1af74257a93d5482c61569f0541585cce2` on 2026-12-19 —
-  upstream released ver.0.03 (`a10aac4`); the drift is tracked in the port's
-  README, no reflex action owed while the arm stays retired
+  no drift; the port tracks ver.0.03, and the arm stays retired — no reflex
+  action owed
 
 ## Quick start
 

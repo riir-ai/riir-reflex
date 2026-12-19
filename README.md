@@ -30,6 +30,21 @@ Related: [riir-reflexer](https://github.com/riir-ai/riir-reflexer) — the publi
 rulebook engine over the same substrate (engine + vessel format + submission
 client); the arena's rulebook board serves from it.
 
+## Engramer lineage (upstream tracking)
+
+The suffix-correction arm (issue 146, bench 215) closed NEGATIVE — the
+rejection retires the decision-use question; the harness machinery
+(`src/harness/runner/suffix_correction.rs`) stays for replication. The fit
+side lives out-of-tree in [engramer-rs](https://github.com/katopz/engramer-rs)
+(`examples/fit_suite.rs`):
+
+- upstream: [Summer110622/Engramer](https://github.com/Summer110622/Engramer)
+- upstream-pin: `5fa9ef421521936881c7a5ce3aa2789ae7b97ec2` (ver.0.02) — the
+  commit the port measured against
+- upstream-checked: `dbb9cd1af74257a93d5482c61569f0541585cce2` on 2026-12-19 —
+  upstream released ver.0.03 (`a10aac4`); the drift is tracked in the port's
+  README, no reflex action owed while the arm stays retired
+
 ## Quick start
 
 ```sh

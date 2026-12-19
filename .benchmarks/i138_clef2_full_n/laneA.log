@@ -1,0 +1,42 @@
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["api_bank"]
+═══ suite api_bank ═══
+    api_bank (corpus-optional): no train pool — LLM lanes only; the modelless lane and the corpus-consuming probes have no corpus
+    444 cases / 444 questions · 50 domains
+    modelless: SKIPPED — corpus-optional (issue 114 T3: no lawful train pool exists for the modelless lane; only the LLM lanes answer)
+    clef: running…
+    [clef] service up: clef-2 @ Fri, 18 Dec 2026 18:45:36 GMT via loopback serving 127.0.0.1:8791 -> clef-2 @ Fri, 18 Dec 2026 18:45:36 GMT (the client round-trip includes the loopback hop; operator rig per plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — the envelope's model field carries the serving provenance)
+    [clef-2] pre-screen: 150/444 case(s) carry a sub-2-option choice question — the hosted validator refuses them (422 code 3030); running the answerable subset, skip disclosed in the record
+    [clef-2] census: 316 call(s), mean body 1939 B (est 484 tok/call) -> projected $0.0368 vs $10.00 ceiling
+    clef: acc 0.4082 · ece(maxp) 0.5262 · p50 6168.0 ms · 1985.7 s
+harness: wrote .benchmarks/i138_clef2_full_n/api_bank/results.json
+harness: wrote .benchmarks/i138_clef2_full_n/api_bank/TABLES.md
+harness: PASSED — 1 suite(s), no absences
+- mid-run load watch (sprint!136): samples=64 unread=0 window=1988.4s cadence=30s min=1.39 load_mid_run_max=3.75 mean=2.26 max@216s — window HELD under 6
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["banking77"]
+═══ suite banking77 ═══
+    500 cases / 500 questions · 77 domains
+    slice-integrity: test 500 (fnv1a64-cb0b5cbcb0cdfcce) · cal 200 (fnv1a64-8f14f68a2e55799f) · pool 9793 (fnv1a64-14a38d138e218d1b) · OK
+    readout-report: best-on-cal dispatch (dispatch 0.3791, max_prob 0.3791, inv_entropy 0.3934 vs dispatch 0.3791; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.3940 · ece(maxp) 0.3780 · p50 0.333 ms · 0.7 s
+    clef: running…
+    [clef] service up: clef-2 @ Fri, 18 Dec 2026 19:18:46 GMT via loopback serving 127.0.0.1:8791 -> clef-2 @ Fri, 18 Dec 2026 19:18:46 GMT (the client round-trip includes the loopback hop; operator rig per plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — the envelope's model field carries the serving provenance)
+    [clef-2] census: 522 call(s), mean body 3815 B (est 953 tok/call) -> projected $0.1195 vs $10.00 ceiling
+    clef: acc 0.9560 · ece(maxp) 0.0178 · p50 6307.0 ms · 3304.5 s
+harness: wrote .benchmarks/i138_clef2_full_n/banking77/results.json
+harness: wrote .benchmarks/i138_clef2_full_n/banking77/TABLES.md
+harness: PASSED — 1 suite(s), no absences
+- mid-run load watch (sprint!136): samples=106 unread=0 window=3307.5s cadence=30s min=1.51 load_mid_run_max=3.47 mean=2.33 max@279s — window HELD under 6
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["clinc150"]
+═══ suite clinc150 ═══
+    500 cases / 500 questions · 151 domains
+    slice-integrity: test 500 (fnv1a64-317d15fe5a26d022) · cal 200 (fnv1a64-7dc66be93f3e9b96) · pool 15050 (fnv1a64-705b33da11fdd028) · OK
+    readout-report: best-on-cal dispatch (dispatch 0.3763, max_prob 0.3763, inv_entropy 0.3829 vs dispatch 0.3763; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.3520 · ece(maxp) 0.3433 · p50 0.526 ms · 0.9 s
+    clef: running…
+    [clef] service up: clef-2 @ Fri, 18 Dec 2026 20:13:53 GMT via loopback serving 127.0.0.1:8791 -> clef-2 @ Fri, 18 Dec 2026 20:13:53 GMT (the client round-trip includes the loopback hop; operator rig per plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — the envelope's model field carries the serving provenance)
+    [clef-2] census: 522 call(s), mean body 4635 B (est 1158 tok/call) -> projected $0.1452 vs $10.00 ceiling
+    clef: acc 0.9900 · ece(maxp) 0.0096 · p50 6302.0 ms · 3322.9 s
+harness: wrote .benchmarks/i138_clef2_full_n/clinc150/results.json
+harness: wrote .benchmarks/i138_clef2_full_n/clinc150/TABLES.md
+harness: PASSED — 1 suite(s), no absences
+- mid-run load watch (sprint!136): samples=107 unread=0 window=3326.1s cadence=30s min=1.43 load_mid_run_max=9.02 mean=2.26 max@620s — ⛔ load_mid_run_max=9.02 exceeds 6 — the window did NOT hold; out-of-spec beside the launch gate (sprint!020 round-3 precedent)

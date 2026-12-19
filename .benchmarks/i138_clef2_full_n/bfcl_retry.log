@@ -1,0 +1,9 @@
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["bfcl"]
+═══ suite bfcl ═══
+    bfcl (corpus-optional): no train pool — LLM lanes only; the modelless lane and the corpus-consuming probes have no corpus
+    3029 cases / 3029 questions · 1522 domains
+    modelless: SKIPPED — corpus-optional (issue 114 T3: no lawful train pool exists for the modelless lane; only the LLM lanes answer)
+    clef: running…
+    [clef] service up: clef-2 @ Sat, 19 Dec 2026 08:42:32 GMT via loopback serving 127.0.0.1:8791 -> clef-2 @ Sat, 19 Dec 2026 08:42:32 GMT (the client round-trip includes the loopback hop; operator rig per plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — the envelope's model field carries the serving provenance)
+    [clef-2] pre-screen: 658/3029 case(s) carry a sub-2-option choice question — the hosted validator refuses them (422 code 3030); running the answerable subset, skip disclosed in the record
+    [clef-2] census: 2393 call(s), mean body 3221 B (est 805 tok/call) -> projected $0.4625 vs $10.00 ceiling

@@ -97,6 +97,21 @@ for target in "$@"; do
             ;;
     esac
 
+    # Portability audit (sprint!559 G4) — parses the artifact that is about
+    # to ship (post-strip), never executes it: architecture + loader path
+    # against the target triple, and --deny-absolute-rpath fails any
+    # absolute DT_RPATH/DT_RUNPATH/LC_RPATH (the non-home class the leak
+    # scan's /Users|/home byte grep cannot see; a no-op on PE, where the
+    # target check still validates machine + bitness). A version pin
+    # (--target <triple>.<ver> — min macOS / min glibc) is a per-lane
+    # policy decision, not wired here. Missing tool = SKIP LOUD: a
+    # deferral, never a silent pass.
+    if command -v cargo-portable >/dev/null 2>&1; then
+        cargo-portable audit --deny-absolute-rpath --target "$target" "$SRC_BIN"
+    else
+        echo "   portability audit: SKIP LOUD (cargo-portable not installed; cargo install cargo-portable)"
+    fi
+
     STAGE="$PKG_DIR/$BIN_NAME-v$VERSION-$target"
     rm -rf "$STAGE"; mkdir -p "$STAGE"
     cp "$SRC_BIN" "$STAGE/$EXE"

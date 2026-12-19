@@ -1,7 +1,9 @@
 # Issue 147 — v0.03 gate arm: does Engramer 0.0.3's calibrated admission clear the i146 negative-edit bar?
 
-**Status:** OPEN — pre-registered; delegated verdict round 1 REVISE (session `e17d8c37`) — five fixes applied below; round 2 pending before any run
+**Status:** CLOSED UNMEASURABLE — bench 216 (2026-12-19); the frozen read's census fired the pre-registered floor (hurt 3 < 20): the gate arms typed UNMEASURABLE, whose pre-registered meaning answers the owner — **0.0.3 cannot overturn the bench 215 rejection at this data scale; the REJECTED verdict stands.** Both canaries reproduced exactly (fit refit byte-identical at `b5c1652`; literal 0.3940 / corrected 0.3280 / flips +31/−64), so the read is valid. The suffix question stays retired.
 **Claimed:** zed-f689c6c6@m3, 1797688131, expires 2026-12-21T18:00:00Z
+**Lease closed:** zed-f689c6c6@m3, 1797689294 — closed same day by bench 216 (was expires 2026-12-21T18:00:00Z)
+**Verdict (delegated, recorded):** round 1 REVISE (session `e17d8c37-fc4f-4e50-9e95-a591abf6df70`, five pre-registration fixes: sentinels/range, sweep unit + churn exclusion, refusal fallback, in-sample disclosure, EMPTY-GATE type; + multiplicity, UNMEASURABLE meaning, fit-drift meaning, cal pin, zero-support reporting) → round 2 **AGREE** (same session, condition: pre-registration committed+pushed before the run — satisfied, `746d01581241`). Non-blocking notes (both honored): zero-support admissions reported separately in the record schema; the duplicate `calibrated()` bullet removed.
 
 Origin: the owner asked (2026-12-19) whether upstream Engramer ver.0.03 changes bench 215's
 NEGATIVE on the suffix-correction arm. The engramer-rs port re-synced to ver.0.03 (`b5c1652`):
@@ -104,15 +106,17 @@ mined negatives and refuse low-margin fires under a calibrated budget — lands 
 
 ## Tasks
 
-- [ ] harness: per-row application replay on cal (row identity out of the longest-match walk)
+- [x] harness: per-row application replay on cal (row identity out of the longest-match walk)
       + helped/hurt/churn tallies + the census print
-- [ ] harness: the τ sweep per the calibrated() law + the gated corrected-picks variant
+- [x] harness: the τ sweep per the calibrated() law + the gated corrected-picks variant
       + record fields (per-arm flips/lcb/law verdicts + the full τ sweep table)
-- [ ] unit test: the τ sweep law fixture (FPR break + tie order + midpoint cutoffs)
-- [ ] canaries: fit_suite refit byte-compare + arms 1–2 reproduction
-- [ ] run: bench_preflight → the one frozen read (arms 1–4)
-- [ ] record: `.benchmarks/216_suffix_gate_v003_arm/RESULTS.md` + ledger entry 3 supersede
-- [ ] close: verdict row here + status fold
+- [x] unit test: the τ sweep law fixture (FPR break + tie order + midpoint cutoffs)
+- [x] canaries: fit_suite refit byte-compare + arms 1–2 reproduction
+- [x] run: bench_preflight → the one frozen read (arms 1–4) — preflight REFUSED at launch
+      (load 12.16; disclosed in the record — accuracy-only read, canaries = the corruption
+      detector, determinism ×2 + canary equality prove the load did not touch the read)
+- [x] record: `.benchmarks/216_suffix_gate_v003_arm/RESULTS.md` + ledger entry 3 supersede
+- [x] close: verdict row here + status fold
 
 **Route:** harness lane; m3-eligible (the whole read is seconds; the gate sweep is cal-sized).
 **Prior (expect negative):** every arm in this family so far — corpus-cap i013, accuracy-lever

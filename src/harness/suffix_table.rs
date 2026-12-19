@@ -227,15 +227,18 @@ impl SuffixTableFile {
 
 /// The longest-suffix-first walk over the table (the Engramer lookup
 /// law): the longest fitted order that carries this suffix wins; a
-/// suffix with no informative row at ANY order declines (returns false)
+/// suffix with no informative row at ANY order declines (returns None)
 /// and the caller leaves the host scores untouched. `out` is resized to
 /// `n_options` zeros and filled from the winning row's option entries.
-pub fn corrections_for(
+/// Returns the matched ROW INDEX so the caller can gate the application
+/// per row (issue 147's admission unit). One walk, two spellings:
+/// [`corrections_for`] is the bool view of this.
+pub fn corrections_for_row(
     table: &SuffixTableFile,
     ids: &[u32],
     n_options: usize,
     out: &mut Vec<f32>,
-) -> bool {
+) -> Option<usize> {
     out.clear();
     out.resize(n_options, 0.0);
     let cfg = &table.provenance.config;
@@ -247,15 +250,38 @@ pub fn corrections_for(
         let Some(row) = table.row_exact(key) else {
             continue;
         };
+        let idx = self::row_index_of(table, row);
         for (t, v) in &row.entries {
             let idx = (*t - cfg.option_token_base) as usize;
             if idx < n_options {
                 out[idx] = *v;
             }
         }
-        return true;
+        return Some(idx);
     }
-    false
+    None
+}
+
+/// The row's index in the table (rows are (len, key)-sorted; the exact
+/// binary search recovers it from the row reference).
+fn row_index_of(table: &SuffixTableFile, row: &SuffixRow) -> usize {
+    table
+        .rows
+        .binary_search_by(|r| {
+            (r.key.len(), r.key.as_slice()).cmp(&(row.key.len(), row.key.as_slice()))
+        })
+        .expect("row reference came from this table")
+}
+
+/// The bool spelling of [`corrections_for_row`] (the original issue-146
+/// surface; identical walk).
+pub fn corrections_for(
+    table: &SuffixTableFile,
+    ids: &[u32],
+    n_options: usize,
+    out: &mut Vec<f32>,
+) -> bool {
+    corrections_for_row(table, ids, n_options, out).is_some()
 }
 
 #[cfg(test)]

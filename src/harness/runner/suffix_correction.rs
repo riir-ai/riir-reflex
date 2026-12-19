@@ -25,7 +25,8 @@
 use super::{Eval, RunOptions, SUITES, SuiteCase, derived_lane::split_digest_of};
 use crate::harness::box_state::BoxState;
 use crate::harness::suffix_table::{
-    LAMBDA_GRID, Vocab, corrections_for, family_key, load_vocab, word_ids, word_tokens,
+    LAMBDA_GRID, Vocab, corrections_for, corrections_for_row, family_key, load_vocab, word_ids,
+    word_tokens,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -391,7 +392,58 @@ pub struct SuffixRecord {
     pub held_out_n: usize,
     pub held_out_literal_acc: f64,
     pub held_out_corrected_acc: f64,
+    /// The v0.03 gate arm (issue 147): the cal application census, the
+    /// τ sweep under the port's `calibrated()` law, and the two gated
+    /// arms on the SAME frozen test read.
+    pub gate_census: Option<GateCensus>,
+    pub gate_arms: Vec<GateArmRecord>,
+    /// blake3 over the sorted cal question identifiers (issue 147's split
+    /// pin; no historical comparison exists — disclosed in the issue).
+    pub cal_set_blake3: String,
     pub box_state: BoxState,
+}
+
+/// The cal application census (issue 147, pre-registered): the unit is
+/// ONE APPLICATION (a cal question's longest-match row application).
+/// helped = literal wrong → corrected gold; hurt = literal right →
+/// corrected non-gold; churn = literal wrong → corrected different
+/// wrong (EXCLUDED from the FPR budget); noop = the correction did not
+/// move the pick. helped+hurt+churn+noop = applications (hits on cal).
+#[derive(Serialize, Clone, Debug)]
+pub struct GateCensus {
+    pub applications: usize,
+    pub helped: usize,
+    pub hurt: usize,
+    pub churn: usize,
+    pub noop: usize,
+    pub rows_with_support: usize,
+    /// The pre-registered floor: 20 helped AND 20 hurt applications;
+    /// below it the gate arms are typed UNMEASURABLE, never adjudicated.
+    pub measurable: bool,
+}
+
+/// One gated arm's outcome on the SAME frozen test read. `arm_type` is
+/// one of REJECTED / CLEARED_LAW / WITHHELD / EMPTY-GATE / UNMEASURABLE
+/// (issue 147's typed vocabulary; CLEARED_LAW additionally requires
+/// delta_lcb95 > 0 and only the PRIMARY arm files a GOAT plan).
+#[derive(Serialize, Clone, Debug)]
+pub struct GateArmRecord {
+    pub kind: String,
+    pub max_fpr: Option<f64>,
+    pub tau: Option<f64>,
+    pub no_feasible_tau: bool,
+    pub admitted: usize,
+    pub admitted_cal_supported: usize,
+    pub admitted_zero_support: usize,
+    pub flips_to_correct: usize,
+    pub flips_to_wrong: usize,
+    pub flips_to_correct_cal_supported: usize,
+    pub flips_to_wrong_cal_supported: usize,
+    pub accuracy: f64,
+    pub delta_acc: f64,
+    pub delta_lcb95: f64,
+    pub rejected_by_negative_edit_law: bool,
+    pub arm_type: String,
 }
 
 /// Post-hoc correction: per question, the longest fitted suffix wins; on
@@ -434,6 +486,148 @@ fn argmax_pick(probs: &[f64]) -> usize {
         }
     }
     best
+}
+
+/// One row's cal application tallies (issue 147: the unit is ONE
+/// APPLICATION; churn and noop are recorded but excluded from the FPR
+/// budget; the row score is helped − hurt, the mined help/hurt
+/// separation).
+#[derive(Clone, Copy, Default)]
+struct RowTally {
+    helped: usize,
+    hurt: usize,
+    churn: usize,
+    noop: usize,
+}
+
+impl RowTally {
+    fn score(&self) -> i64 {
+        self.helped as i64 - self.hurt as i64
+    }
+    fn applications(&self) -> usize {
+        self.helped + self.hurt + self.churn + self.noop
+    }
+}
+
+/// The τ sweep, porting the port's `calibrated()` law with issue 147's
+/// signed-integer amendments: distinct score boundaries DESCENDING with
+/// sentinels min(s)−1 and max(s)+1 (over rows with ≥ 1 application),
+/// cumulative admission from the top, the FPR break AFTER the
+/// accumulation (the breaching boundary is the last considered), cutoff
+/// = boundary midpoint, tie tuple (utility, −fp, −wrong, width, cutoff)
+/// kept-max with first-seen-wins (descending iteration → the highest
+/// cutoff wins an exact tie). Churn NEVER enters fp/n_neg/n_pos.
+/// Returns None when no boundary satisfies the budget (the caller types
+/// EMPTY-GATE: the only feasible posture is zero admissions).
+fn gate_tau_sweep(tallies: &[RowTally], max_fpr: Option<f64>) -> Option<(f64, i64, usize, usize)> {
+    let active: Vec<&RowTally> = tallies.iter().filter(|t| t.applications() > 0).collect();
+    if active.is_empty() {
+        return None;
+    }
+    let mut scores: Vec<i64> = active.iter().map(|t| t.score()).collect();
+    scores.sort_unstable();
+    scores.dedup();
+    let lo_sent = scores[0] - 1;
+    let hi_sent = *scores.last().expect("non-empty") + 1;
+    let mut boundaries = scores.clone();
+    boundaries.push(lo_sent);
+    boundaries.push(hi_sent);
+    boundaries.sort_unstable_by(|a, b| b.cmp(a));
+    let n_pos: i64 = active.iter().map(|t| t.helped as i64).sum();
+    let n_neg: i64 = active.iter().map(|t| t.hurt as i64).sum();
+    let mut correct = 0i64;
+    let mut fp = 0i64;
+    let mut wrong = 0i64;
+    let mut best: Option<(i64, i64, i64, f64, f64)> = None;
+    for pair in boundaries.windows(2) {
+        let (upper, lower) = (pair[0], pair[1]);
+        for t in active.iter().filter(|t| t.score() == upper) {
+            correct += t.helped as i64;
+            fp += t.hurt as i64;
+            wrong += t.churn as i64;
+        }
+        if let Some(budget) = max_fpr
+            && fp as f64 > budget * n_neg as f64
+        {
+            break;
+        }
+        let cutoff = (upper + lower) as f64 / 2.0;
+        if (lower as f64) < cutoff && cutoff < 1.0e18 {
+            let utility = match max_fpr {
+                Some(_) => correct,
+                None => correct * n_neg - fp * n_pos,
+            };
+            let width = (upper - lower) as f64;
+            let candidate = (utility, -fp, -wrong, width, cutoff);
+            if best.is_none_or(|b| candidate > b) {
+                best = Some(candidate);
+            }
+        }
+    }
+    best.map(|(u, f, w, _, cutoff)| {
+        (
+            cutoff,
+            u,
+            f.unsigned_abs() as usize,
+            w.unsigned_abs() as usize,
+        )
+    })
+}
+
+/// Admission predicate shared by the arm evaluation and its cal-split
+/// accounting: the row is admitted iff its score clears τ.
+fn row_scores_admitted(tallies: &[RowTally], row_idx: usize, tau: f64) -> bool {
+    tallies[row_idx].score() as f64 >= tau
+}
+
+/// The gated test application (issue 147): per question, the
+/// longest-match row is admitted iff s(row) ≥ τ; a refused row means the
+/// LITERAL pick (no shorter-row retry — decline-on-miss semantics).
+/// Returns picks + admission counts split by the row's cal support (a
+/// zero-support row never applied on cal — the sweep never scored it,
+/// so its admissions are reported separately per the verdict note).
+fn gated_picks(
+    table: &crate::harness::suffix_table::SuffixTableFile,
+    vocab: &Vocab,
+    texts: &[String],
+    probs: &[Vec<f64>],
+    lambda: f64,
+    tallies: &[RowTally],
+    tau: f64,
+) -> (Vec<usize>, usize, usize, usize) {
+    let mut hits = 0usize;
+    let mut corr = Vec::new();
+    let mut picks = Vec::with_capacity(probs.len());
+    let mut admitted = 0usize;
+    let mut admitted_zero_support = 0usize;
+    for (qi, p) in probs.iter().enumerate() {
+        let ids = word_ids(&word_tokens(&texts[qi]), vocab);
+        let Some(row_idx) = corrections_for_row(table, &ids, p.len(), &mut corr) else {
+            picks.push(argmax_pick(p));
+            continue;
+        };
+        let zero_support = tallies[row_idx].applications() == 0;
+        hits += 1;
+        let mut best = 0usize;
+        for i in 1..p.len() {
+            let c = corr[i] as f64;
+            let pi = p[i] + lambda * c;
+            let pb = p[best] + lambda * corr[best] as f64;
+            if pi > pb {
+                best = i;
+            }
+        }
+        if tallies[row_idx].score() as f64 >= tau {
+            admitted += 1;
+            if zero_support {
+                admitted_zero_support += 1;
+            }
+            picks.push(best);
+        } else {
+            picks.push(argmax_pick(p));
+        }
+    }
+    (picks, admitted, admitted_zero_support, hits)
 }
 
 fn texts_of(cases: &[SuiteCase]) -> Result<Vec<String>, String> {
@@ -658,6 +852,244 @@ pub(crate) fn suffix_pass(
         crate::harness::cascade::probe_delta_lcb95(corrected_acc, literal_acc, corrected.len());
     let rejected_by_negative_edit_law = flips_to_correct > 0 && flips_to_wrong >= flips_to_correct;
 
+    // ── the bench 215 canaries (issue 147, pre-registered): the literal
+    // and ungated arms MUST reproduce 0.3940 (197/500) / 0.3280 (164/500)
+    // with flips +31/−64. Any drift means the surface moved since bench
+    // 215 — the re-check is VOID (refuse; never adjudicate on a drifted
+    // canary).
+    if n as usize == 500
+        && ((literal_acc * n).round() as usize != 197
+            || (corrected_acc * n).round() as usize != 164
+            || flips_to_correct != 31
+            || flips_to_wrong != 64)
+    {
+        return Err(format!(
+            "{spec_name}: bench 215 canary DRIFT (literal {:.4} corrected {:.4} flips +{}/−{}) — the re-check is VOID per issue 147; diagnose before any verdict",
+            literal_acc, corrected_acc, flips_to_correct, flips_to_wrong
+        ));
+    }
+
+    // ── the v0.03 gate arm (issue 147). Cal replay at λ*: per question,
+    // the longest-match row application is classified helped / hurt /
+    // churn / noop against the cal literal pick and cal gold.
+    let mut tallies = vec![RowTally::default(); table.rows.len()];
+    let mut cal_apps = 0usize;
+    {
+        let mut corr = Vec::new();
+        for (qi, p) in flat_cal_probs.iter().enumerate() {
+            let ids = word_ids(&word_tokens(&cal_texts[qi]), &vocab);
+            let Some(row_idx) = corrections_for_row(&table, &ids, p.len(), &mut corr) else {
+                continue;
+            };
+            cal_apps += 1;
+            let literal = argmax_pick(p);
+            let mut best = 0usize;
+            for i in 1..p.len() {
+                let pi = p[i] + lambda_chosen * corr[i] as f64;
+                let pb = p[best] + lambda_chosen * corr[best] as f64;
+                if pi > pb {
+                    best = i;
+                }
+            }
+            let was_right = literal == cal_golds[qi];
+            let now_right = best == cal_golds[qi];
+            let moved = best != literal;
+            let t = &mut tallies[row_idx];
+            if !moved {
+                t.noop += 1;
+            } else if !was_right && now_right {
+                t.helped += 1;
+            } else if was_right && !now_right {
+                t.hurt += 1;
+            } else {
+                // moved, was wrong, still wrong (right→right-but-moved is
+                // logically unreachable — both picks would be the gold).
+                debug_assert!(!was_right && !now_right);
+                t.churn += 1;
+            }
+        }
+    }
+    let helped: usize = tallies.iter().map(|t| t.helped).sum();
+    let hurt: usize = tallies.iter().map(|t| t.hurt).sum();
+    let churn: usize = tallies.iter().map(|t| t.churn).sum();
+    let noop: usize = tallies.iter().map(|t| t.noop).sum();
+    let rows_with_support = tallies.iter().filter(|t| t.applications() > 0).count();
+    let measurable = helped >= 20 && hurt >= 20;
+    eprintln!(
+        "[suffix-gate] {}: census applications {} (helped {} / hurt {} / churn {} / noop {}) rows-with-support {} measurable={} (floor 20/20, unit=application, churn EXCLUDED from the budget)",
+        spec_name, cal_apps, helped, hurt, churn, noop, rows_with_support, measurable
+    );
+    let gate_census = GateCensus {
+        applications: cal_apps,
+        helped,
+        hurt,
+        churn,
+        noop,
+        rows_with_support,
+        measurable,
+    };
+    // cal_set pin: blake3 over the sorted cal question identifiers (the
+    // case index + first question text — the ledger's split_digest scheme
+    // has no cal spelling; this pin is recorded for future attribution).
+    let mut cal_ids: Vec<&str> = cal_texts.iter().map(|s| s.as_str()).collect();
+    cal_ids.sort_unstable();
+    let mut cal_hasher = blake3::Hasher::new();
+    for id in &cal_ids {
+        cal_hasher.update(id.as_bytes());
+        cal_hasher.update(b"\n");
+    }
+    let cal_set_blake3 = cal_hasher.finalize().to_hex().to_string();
+
+    let mut gate_arms: Vec<GateArmRecord> = Vec::new();
+    if measurable {
+        for (kind, max_fpr) in [("primary", Some(0.05)), ("secondary", None)] {
+            let Some((tau, _utility, _fp, _wrong)) = gate_tau_sweep(&tallies, max_fpr) else {
+                // No boundary satisfies the budget → the only feasible
+                // posture is zero admissions → EMPTY-GATE.
+                gate_arms.push(GateArmRecord {
+                    kind: kind.to_string(),
+                    max_fpr,
+                    tau: None,
+                    no_feasible_tau: true,
+                    admitted: 0,
+                    admitted_cal_supported: 0,
+                    admitted_zero_support: 0,
+                    flips_to_correct: 0,
+                    flips_to_wrong: 0,
+                    flips_to_correct_cal_supported: 0,
+                    flips_to_wrong_cal_supported: 0,
+                    accuracy: literal_acc,
+                    delta_acc: 0.0,
+                    delta_lcb95: 0.0,
+                    rejected_by_negative_edit_law: false,
+                    arm_type: "EMPTY-GATE".to_string(),
+                });
+                continue;
+            };
+            let (gated, admitted, admitted_zero_support, _gated_hits) = gated_picks(
+                &table,
+                &vocab,
+                &texts,
+                &flat_probs,
+                lambda_chosen,
+                &tallies,
+                tau,
+            );
+            let g_acc = gated
+                .iter()
+                .zip(golds.iter())
+                .filter(|(p, g)| p == g)
+                .count() as f64
+                / n;
+            let mut g_fc = 0usize;
+            let mut g_fw = 0usize;
+            let mut g_fc_cal = 0usize;
+            let mut g_fw_cal = 0usize;
+            for i in 0..gated.len() {
+                let was = literal_picks[i] == golds[i];
+                let now = gated[i] == golds[i];
+                if !was && now {
+                    g_fc += 1;
+                } else if was && !now {
+                    g_fw += 1;
+                }
+            }
+            // The cal-supported split of the flips: re-walk the test
+            // questions whose flip came from an admitted row with cal
+            // applications (a zero-support row was never scored by the
+            // sweep — reported separately per the verdict note).
+            {
+                let mut corr = Vec::new();
+                for i in 0..gated.len() {
+                    let was = literal_picks[i] == golds[i];
+                    let now = gated[i] == golds[i];
+                    if was == now {
+                        continue;
+                    }
+                    let ids = word_ids(&word_tokens(&texts[i]), &vocab);
+                    if let Some(row_idx) =
+                        corrections_for_row(&table, &ids, flat_probs[i].len(), &mut corr)
+                        && tallies[row_idx].applications() > 0
+                        && row_scores_admitted(&tallies, row_idx, tau)
+                    {
+                        if !was {
+                            g_fc_cal += 1;
+                        } else {
+                            g_fw_cal += 1;
+                        }
+                    }
+                }
+            }
+            let g_delta = g_acc - literal_acc;
+            let g_lcb = crate::harness::cascade::probe_delta_lcb95(g_acc, literal_acc, gated.len());
+            let g_rejected = g_fc > 0 && g_fw >= g_fc;
+            let empty = admitted == 0 || gated == literal_picks;
+            let arm_type = if empty {
+                "EMPTY-GATE"
+            } else if g_rejected {
+                "REJECTED"
+            } else if g_lcb > 0.0 {
+                "CLEARED_LAW"
+            } else {
+                "WITHHELD"
+            };
+            eprintln!(
+                "[suffix-gate] {}: {} τ={:.1} admitted {} (zero-support {}) flips +{}/−{} acc {:.4} Δ{:+.4} (lcb95 {:+.4}) law_rejected={} type={}",
+                spec_name,
+                kind,
+                tau,
+                admitted,
+                admitted_zero_support,
+                g_fc,
+                g_fw,
+                g_acc,
+                g_delta,
+                g_lcb,
+                g_rejected,
+                arm_type
+            );
+            gate_arms.push(GateArmRecord {
+                kind: kind.to_string(),
+                max_fpr,
+                tau: Some(tau),
+                no_feasible_tau: false,
+                admitted,
+                admitted_cal_supported: admitted - admitted_zero_support,
+                admitted_zero_support,
+                flips_to_correct: g_fc,
+                flips_to_wrong: g_fw,
+                flips_to_correct_cal_supported: g_fc_cal,
+                flips_to_wrong_cal_supported: g_fw_cal,
+                accuracy: g_acc,
+                delta_acc: g_delta,
+                delta_lcb95: g_lcb,
+                rejected_by_negative_edit_law: g_rejected,
+                arm_type: arm_type.to_string(),
+            });
+        }
+    } else {
+        for (kind, max_fpr) in [("primary", Some(0.05)), ("secondary", None)] {
+            gate_arms.push(GateArmRecord {
+                kind: kind.to_string(),
+                max_fpr,
+                tau: None,
+                no_feasible_tau: false,
+                admitted: 0,
+                admitted_cal_supported: 0,
+                admitted_zero_support: 0,
+                flips_to_correct: 0,
+                flips_to_wrong: 0,
+                flips_to_correct_cal_supported: 0,
+                flips_to_wrong_cal_supported: 0,
+                accuracy: literal_acc,
+                delta_acc: 0.0,
+                delta_lcb95: 0.0,
+                rejected_by_negative_edit_law: false,
+                arm_type: "UNMEASURABLE".to_string(),
+            });
+        }
+    }
+
     // ── the held-out family slice (fit never saw its cal questions; the
     // test read reports its slice separately).
     let held_out_family = table.provenance.held_out_family.clone();
@@ -733,6 +1165,9 @@ pub(crate) fn suffix_pass(
         } else {
             0.0
         },
+        gate_census: Some(gate_census),
+        gate_arms,
+        cal_set_blake3,
         box_state: crate::harness::box_state::capture(),
     };
     eprintln!(
@@ -755,4 +1190,98 @@ pub(crate) fn suffix_pass(
         arm.ledger_path.display()
     );
     Ok(record)
+}
+
+#[cfg(test)]
+mod gate_sweep_tests {
+    use super::{RowTally, gate_tau_sweep};
+
+    fn t(helped: usize, hurt: usize, churn: usize) -> RowTally {
+        RowTally {
+            helped,
+            hurt,
+            churn,
+            noop: 0,
+        }
+    }
+
+    #[test]
+    fn fpr_break_freezes_the_admit_nothing_sentinel() {
+        // scores {9, 5, −8}; n_neg = 11, budget 0.05 → fp ≤ 0.55. The
+        // sentinel pair (10, 9) admits nothing (utility 0) and is
+        // feasible; the next pair (9, 5) admits the s=9 row → fp = 1
+        // breaches → break. Best stays the admit-nothing sentinel at
+        // 9.5 (the ARM then types EMPTY-GATE: zero admissions).
+        let rows = vec![t(10, 1, 0), t(5, 0, 2), t(2, 10, 1)];
+        let (tau, utility, fp, _wrong) =
+            gate_tau_sweep(&rows, Some(0.05)).expect("sentinel feasible");
+        assert_eq!((tau, utility, fp), (9.5, 0, 0));
+    }
+
+    #[test]
+    fn all_rows_breaching_leaves_only_the_admit_nothing_sentinel() {
+        // The top sentinel pair accumulates nothing and is always
+        // feasible, so the sweep never returns None in this score space;
+        // an all-breaching budget resolves to the admit-nothing sentinel
+        // (the ARM then types EMPTY-GATE: zero admissions at τ = −98.5).
+        let rows = vec![t(1, 100, 0)];
+        let (tau, utility, fp, _w) = gate_tau_sweep(&rows, Some(0.001)).expect("sentinel feasible");
+        assert_eq!((tau, utility, fp), (-98.5, 0, 0));
+    }
+
+    #[test]
+    fn churn_never_enters_the_budget_utility_or_tau() {
+        // Same helped/hurt, wildly different churn → identical
+        // (tau, utility, fp). Churn DOES flow into the recorded `wrong`
+        // count (census), which is exactly what the issue pre-registers.
+        let a = vec![t(10, 1, 0), t(4, 0, 0), t(1, 8, 0)];
+        let b = vec![t(10, 1, 99), t(4, 0, 50), t(1, 8, 7)];
+        let (ta, ua, fa, wa) = gate_tau_sweep(&a, None).expect("feasible");
+        let (tb, ub, fb, wb) = gate_tau_sweep(&b, None).expect("feasible");
+        assert_eq!((ta, ua, fa), (tb, ub, fb));
+        // Churn reaches the recorded `wrong` ONLY for ADMITTED rows: the
+        // winning τ admits the s=9 and s=4 rows (99 + 50 = 149) and the
+        // s=−7 row sits below τ (its 7 never accumulates).
+        assert_eq!(wa, 0);
+        assert_eq!(wb, 149);
+    }
+
+    #[test]
+    fn tau_is_the_half_integer_midpoint_between_adjacent_scores() {
+        // scores {9, 3, −1}; n_neg = 3, budget 0.2 → fp ≤ 0.6 → fp = 0.
+        // Descending: (10,9) utility 0 at 9.5; (9,3) admits s=9 (fp 0,
+        // correct 9) at 6.0; (3,−1) admits s=3 (fp 1) → breach → break.
+        let rows = vec![t(9, 0, 0), t(4, 1, 0), t(1, 2, 0)];
+        let (tau, utility, fp, _w) = gate_tau_sweep(&rows, Some(0.2)).expect("feasible");
+        assert_eq!((tau, utility, fp), (6.0, 9, 0));
+        // Admission: s ≥ 6 admits ONLY the s=9 row.
+        assert!((9i64) as f64 >= tau);
+        assert!(((3i64) as f64) < tau);
+    }
+
+    #[test]
+    fn exact_tie_prefers_the_first_seen_higher_cutoff() {
+        // A noop-only row moves NO counter (correct/fp/wrong all zero),
+        // so the sentinel pair (1,0) and the score pair (0,−1) tie on
+        // (utility, fp, wrong, width) = (0, 0, 0, 1) — the descending
+        // sweep sees 0.5 first and keeps it over −0.5.
+        let rows = vec![RowTally {
+            helped: 0,
+            hurt: 0,
+            churn: 0,
+            noop: 5,
+        }];
+        let (tau, _, _, _) = gate_tau_sweep(&rows, Some(1.0)).expect("feasible");
+        assert_eq!(tau, 0.5);
+    }
+
+    #[test]
+    fn zero_application_rows_are_excluded_from_the_boundary_set() {
+        // A row with no applications never enters the sweep (its score 0
+        // must not create a boundary); the sweep sees only the three
+        // supported rows → identical verdict to the supported-only set.
+        let rows = vec![t(0, 0, 0), t(9, 0, 0), t(4, 1, 0), t(1, 2, 0)];
+        let (tau, utility, fp, _w) = gate_tau_sweep(&rows, Some(0.2)).expect("feasible");
+        assert_eq!((tau, utility, fp), (6.0, 9, 0));
+    }
 }

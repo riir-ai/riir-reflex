@@ -30,6 +30,10 @@
 - [ ] Record the fidelity→utility row: per-checkpoint suite accuracy vs the paper's published program-fidelity stats for the same arm; verdict typed (the paper predicts no correlation — one frozen read decides on OUR suites).
 - [ ] Republish benches (`../reflex-site/scripts/republish_bench.sh`), then `rm -rf .raw/` clone.
 
+## Ops notes (the full cell's rig law)
+
+- **The engine's sandbox worker pool runs HOT between and across batches** — observed 2026-12-19 on m3: 4 wasmtime/RustPython workers at ~100% CPU each, ~7.6 GB RSS on the rollouts parent, visible to a peer agent's watch lane (they flagged it; the batch self-completed and reaped cleanly — m3's load spiked to ~12 on 16 cores for the cell's length). The lane serializes its own batches (ONE subprocess at a time, `.output()` waits — no spawn-and-leave), but the worker overlap is ENGINE-side and the full cell WILL hold ~4 cores + ~8 GB for its whole length: **task 3 runs on a quiet rig via `agent-mail rig run --exclusive --est` with `--timeout`, never bare on m3 in the day window** (the m3 smoke was the bring-up gate, ~15 min — borderline, disclosed). The rig `--timeout` is the kill path for a wedged worker tree; the lane adds no process-group code it cannot exercise safely on m3.
+
 ## Refusals (pre-registered)
 
 - Engine will not boot on our boxes with the pinned config → issue closes ENVIRONMENT, named, not silent.

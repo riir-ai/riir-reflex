@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The parallel guard driver (issue 137 — the port of plan 663's shape; the
-# seal-remake twin measured 3429 s wall vs a ~3 h serial sum on the same
+# downstream game twin measured 3429 s wall vs a ~3 h serial sum on the same
 # quiet-box posture, and the riir-ai/riir-chain/riir-kat/riir-train twins
 # confirmed the port).
 #
@@ -48,7 +48,7 @@
 # succeeds must never launder an abort into a pass).
 #
 # Layer ids are READ from the guard's own VALID_LAYERS line — never retyped
-# here (the retyped copy went stale in seal-remake at a new layer). A guard
+# here (the retyped copy went stale in downstream game at a new layer). A guard
 # layer no group names is NOT a refusal: it rides the EXCLUSIVE lane (alone
 # is always sound, it only costs wall time) and the plan says so — place it
 # in a group once it is measured.
@@ -379,7 +379,7 @@ fi
 BASE_TARGET="$TARGET"
 LOGDIR="$TARGET/gate-parallel-logs"
 
-# ── sibling barrier (the seal-remake sprint!142 shape): the lanes' first ──
+# ── sibling barrier (the downstream game sprint!142 shape): the lanes' first ──
 # cargo read must not be the box's discovery that a sibling checkout is torn
 # — this repo's path deps (katgpt-rs, riir-infer, riir-reflexer) must all be
 # readable before a lane spawns; on failure settle and re-probe; on exhaust

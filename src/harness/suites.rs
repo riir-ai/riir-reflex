@@ -4156,7 +4156,7 @@ pub fn build_prompt_injections(rows_file: &Value, max_rows: usize) -> Suite {
 // path): the type lives in `katgpt_types::rng` — the substrate home for the
 // stream (`next_u64` / Lemire-53 `below` / 53-mantissa VALUE `next_f64`) and
 // the one-shot finalizer (`splitmix64_finalize(x + SPLITMIX64_GAMMA)`, the
-// spelling Rng::new and the seal-view hash mixers use) — and arrives via the
+// spelling Rng::new and the game client hash mixers use) — and arrives via the
 // ungated `katgpt_core::types` re-export. The substrate pins the same frozen
 // known-answer stream this crate pins in echo_gates, so the two repos'
 // tests cross-check the delegation.

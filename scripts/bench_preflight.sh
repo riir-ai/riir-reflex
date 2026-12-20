@@ -190,7 +190,7 @@ if [ "$os_name" = "Darwin" ]; then
     # A TRANSITION is a change between consecutive "Using AC|Batt" entries.
     # The raw last match is NOT one: macOS re-prints the current source in an
     # "Assertions Summary" on every idle/display wake, so an always-on-AC
-    # desktop (amo, seal-remake issue 227, 2026-11-19) read a "transition"
+    # desktop (amo, downstream game issue 227, 2026-11-19) read a "transition"
     # minutes after each wake and refused forever. Battery → AC still refuses
     # for SETTLE_MIN; a log with no change at all falls through to the
     # current source (the oldest entry is the best bound available).

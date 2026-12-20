@@ -24,7 +24,7 @@ The feature stays opt-in, never promoted.
   `.raw/datasets` pool; slice-integrity OK on every suite both arms.
 - Box state: `PROVENANCE: power=AC Power load=5.27 swap=532.44M
   canary=skipped powermode=2(high)` (m3, preflight PASSED, load 5.3 <
-  6.0 ceiling). Three sibling seal-viewer lanes ran concurrently during
+  6.0 ceiling). Three sibling game viewer lanes ran concurrently during
   the A/B arms — **the accuracy/flip census cells are
   contention-immune** (deterministic decisions, no timing claim rides
   them); the LATENCY claim below was measured separately by the

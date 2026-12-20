@@ -22,7 +22,7 @@
 # 8-11 still run).
 #
 # ── layer selection + per-layer timing (issue 137 — the plan-663 fleet
-# port of seal-remake's sprint!023_guard_serial shape) ────────────────────
+# port of downstream game's sprint!023_guard_serial shape) ────────────────────
 # `--layers <ids>` (comma list) narrows the run to those ids; with no
 # selection every layer runs (the whole-gate serial run — the pre-137
 # posture, byte-identical). scripts/guard_parallel.sh drives lanes of

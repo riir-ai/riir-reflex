@@ -282,7 +282,7 @@ cargo run --release --features lepski_depth --bin harness -- --lepski-depth --ou
 
 `scripts/guard_parallel.sh` drives the guard in 5 lanes: concurrent
 `CARGO_TARGET_DIR=<own dir> ci_feature_guard.sh --layers <group>` runs (the
-seal-remake twin measured 3429 s parallel vs ~3 h serial on this shape).
+downstream game twin measured 3429 s parallel vs ~3 h serial on this shape).
 The guard grew `--layers <ids>` for this; a narrowed run ends with
 `SELECTED PASS COMPLETE` — never a whole-gate verdict. Routing (the one
 rule agents read before picking a driver):

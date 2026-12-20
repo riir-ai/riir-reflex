@@ -311,46 +311,87 @@ pub(crate) fn extract_answer_key(q: &SuiteQuestion, content: &str) -> Result<Str
     }
 }
 
-/// The shared whole-key scan for choice/score-text keys: a key matches
+/// The shared whole-key scan for choice keys: a key matches
 /// when it appears in content bounded by non-key characters (start/end or
 /// a char outside the key's own alphabet on each side) — so key "art" does
 /// not match inside "party", and key "no" does not match every "not".
 /// Exactly one distinct matching key = the answer; zero = loud; two or
-/// more = loud (a prose answer naming two options is not an answer).
+/// more INDEPENDENT keys = loud (a prose answer naming two unrelated
+/// options is not an answer). A matched key that strictly CONTAINS another
+/// matched key resolves to the longer one (the containment tie-break,
+/// issue 149): hierarchical labels embed their parents — banking77's
+/// "card payment wrong exchange rate" contains the separate key
+/// "exchange rate" — so the embedded hit is a hierarchy artifact, not an
+/// independent answer signal. The grammar stays verbatim-key, never a
+/// guess.
 fn text_key_scan(
     keys: &[String],
+
     q: &SuiteQuestion,
+
     trimmed: &str,
+
     hay: &str,
 ) -> Result<String, String> {
     let mut hits: Vec<&String> = Vec::new();
+
     for k in keys {
         let lk = k.to_ascii_lowercase();
+
         if lk.is_empty() {
             continue;
         }
+
         let mut from = 0usize;
+
         let mut matched = false;
+
         while let Some(pos) = hay[from..].find(&lk) {
             let abs = from + pos;
+
             let before_ok = abs == 0
                 || !hay[..abs].ends_with(|c: char| lk.starts_with(c) || c.is_ascii_alphanumeric());
+
             let after = abs + lk.len();
+
             let after_ok = after == hay.len()
                 || !hay[after..]
                     .starts_with(|c: char| lk.ends_with(c) || c.is_ascii_alphanumeric());
+
             if before_ok && after_ok {
                 matched = true;
+
                 break;
             }
+
             from = abs + 1;
         }
+
         if matched {
             hits.push(k);
         }
     }
+
     hits.dedup();
-    match hits.as_slice() {
+
+    // Containment tie-break (issue 149): drop a hit that is a strict
+    // substring of another hit — the longer key's own bounded match already
+    // carries it; the shorter text is embedded by the label hierarchy, not
+    // named independently. Independent keys (neither contains the other)
+    // keep the loud ambiguity refusal below.
+    let kept: Vec<&String> = hits
+        .iter()
+        .copied()
+        .filter(|h| {
+            !hits.iter().any(|other| {
+                other.as_str() != h.as_str()
+                    && other
+                        .to_ascii_lowercase()
+                        .contains(h.to_ascii_lowercase().as_str())
+            })
+        })
+        .collect();
+    match kept.as_slice() {
         [one] => Ok((*one).clone()),
         [] => Err(format!(
             "qid {}: content names no presented option key: {trimmed:?} — the \
@@ -761,12 +802,49 @@ mod tests {
     }
 
     #[test]
+
     fn extract_refuses_ambiguous_and_missing_loud() {
         let q = choice_q();
+
         let both = extract_answer_key(&q, "positive or negative, hard to say");
+
         assert!(both.is_err());
+
         let none = extract_answer_key(&q, "it is fine I guess");
+
         assert!(none.is_err());
+    }
+
+    #[test]
+    fn extract_choice_containment_resolves_banking77_shape() {
+        // Issue 149 (the i074 G1 case-3 shape, rethink 074 booking row 6):
+        // banking77's hierarchical intent keys — the model's content named
+        // the more specific label verbatim; the embedded parent key is a
+        // hierarchy artifact, never a second answer. (The Score path scans
+        // level indices, never descriptions, so containment only arises on
+        // Choice keys.)
+        let q = SuiteQuestion {
+            qid: "q0".into(),
+            kind: QKind::Choice,
+            instructions: "Pick the intent.".into(),
+            criteria: json!({
+                "card payment wrong exchange rate": "i1",
+                "exchange rate": "i2",
+                "card payment declined": "i3"
+            }),
+        };
+        assert_eq!(
+            extract_answer_key(&q, "card payment wrong exchange rate").unwrap(),
+            "card payment wrong exchange rate"
+        );
+        assert_eq!(
+            extract_answer_key(&q, "exchange rate").unwrap(),
+            "exchange rate"
+        );
+        // Independent keys still refuse loud.
+        assert!(extract_answer_key(&q, "card payment declined or exchange rate").is_err());
+        // Zero hits still refuse loud.
+        assert!(extract_answer_key(&q, "something else entirely").is_err());
     }
 
     #[test]

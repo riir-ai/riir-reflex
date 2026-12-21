@@ -1047,7 +1047,7 @@ pub(super) fn run_cyborg_lane(
     suite: &Suite,
     laya_max_questions: usize,
     leak_flags: Option<&[bool]>,
-) -> Result<LaneResult, String> {
+) -> Result<(LaneResult, LaneResult), String> {
     use crate::lanes::cyborg::CyborgLane;
 
     let t_start = Instant::now();
@@ -1105,23 +1105,34 @@ pub(super) fn run_cyborg_lane(
     // ONE batch: render + subprocess + parse + project. Determinism: the
     // observed-repeat of the WHOLE batch once (a batch lane cannot rerun
     // ten cases in isolation; temp-0 promises the repeat — the doubled
-    // batch cost is disclosed in the lane line).
-    let (answers, wall, refusals, agreement) = lane.decide_batch(cases)?;
-    let (answers2, _wall2, _r2, _a2) = lane.decide_batch(cases)?;
+    // batch cost is disclosed in the lane line). BOTH columns ride the
+    // repeat (the plain reference is the same engine property).
+    let (answers, plain_answers, wall, refusals, agreement) = lane.decide_batch(cases)?;
+    let (answers2, plain_answers2, _wall2, _r2, _a2) = lane.decide_batch(cases)?;
     let mut determinism_ok = true;
     let mut determinism_n = 0usize;
-    for (a1, a2) in answers.iter().zip(answers2.iter()) {
-        for ((p1, k1), (p2, k2)) in a1.iter().zip(a2.iter()) {
+    for ((a1, a2), (p1, p2)) in answers
+        .iter()
+        .zip(answers2.iter())
+        .zip(plain_answers.iter().zip(plain_answers2.iter()))
+    {
+        for ((q1, q2), (qp1, qp2)) in a1.iter().zip(a2.iter()).zip(p1.iter().zip(p2.iter())) {
             determinism_n += 1;
-            if p1 != p2 || k1 != k2 {
+            if q1 != q2 || qp1 != qp2 {
                 determinism_ok = false;
             }
         }
     }
 
+    // The two projections: the checkpoint row (replaced) and the clean-
+    // Gemma reference row (plain). Same refusal encoding, same confidence
+    // scheme, same assembler — only the continuation column differs.
     let mut probs: Vec<Vec<Vec<f64>>> = Vec::with_capacity(cases.len());
     let mut picks: Vec<Vec<usize>> = Vec::with_capacity(cases.len());
     let mut confs: Vec<Vec<f64>> = Vec::with_capacity(cases.len());
+    let mut plain_probs: Vec<Vec<Vec<f64>>> = Vec::with_capacity(cases.len());
+    let mut plain_picks: Vec<Vec<usize>> = Vec::with_capacity(cases.len());
+    let mut plain_confs: Vec<Vec<f64>> = Vec::with_capacity(cases.len());
     let per_case_ms = if cases.is_empty() {
         0u64
     } else {
@@ -1132,9 +1143,22 @@ pub(super) fn run_cyborg_lane(
         let mut cprobs = Vec::with_capacity(case.questions.len());
         let mut cpicks = Vec::with_capacity(case.questions.len());
         let mut cconfs = Vec::with_capacity(case.questions.len());
+        let mut pcprobs = Vec::with_capacity(case.questions.len());
+        let mut pcpicks = Vec::with_capacity(case.questions.len());
+        let mut pcconfs = Vec::with_capacity(case.questions.len());
         for (qi, q) in case.questions.iter().enumerate() {
             n_questions += 1;
             let (p, pick) = answers
+                .get(ci)
+                .and_then(|c| c.get(qi))
+                .cloned()
+                .unwrap_or_else(|| {
+                    (
+                        vec![0.0; q.criteria.as_object().map_or(1, |m| m.len())],
+                        None,
+                    )
+                });
+            let (pp, ppick) = plain_answers
                 .get(ci)
                 .and_then(|c| c.get(qi))
                 .cloned()
@@ -1153,24 +1177,44 @@ pub(super) fn run_cyborg_lane(
             } else {
                 p
             };
+            let plain_probs_row = if pp.iter().all(|&v| v == 0.0) && ppick.is_none() {
+                let n = pp.len().max(1);
+                vec![1.0 / n as f64; n]
+            } else {
+                pp
+            };
             cprobs.push(probs_row);
             cpicks.push(pick.unwrap_or(0));
+            pcprobs.push(plain_probs_row);
+            pcpicks.push(ppick.unwrap_or(0));
             // No confidence surface exists (the disclosed divergence): the
-            // readout pairs read 1.0 — a constant column, disclosed in the
-            // lane line; the ECE cell over it is vacuous by construction.
+            // readout pairs read 1.0 when a letter parsed — a constant
+            // column, disclosed in the lane line; the ECE cell over it is
+            // vacuous by construction.
             cconfs.push(if pick.is_some() { 1.0 } else { 0.0 });
+            pcconfs.push(if ppick.is_some() { 1.0 } else { 0.0 });
         }
         probs.push(cprobs);
         picks.push(cpicks);
         confs.push(cconfs);
+        plain_probs.push(pcprobs);
+        plain_picks.push(pcpicks);
+        plain_confs.push(pcconfs);
     }
+    let plain_refusals = crate::lanes::cyborg::plain_refusal_count(&plain_answers);
     eprintln!(
         "    [cyborg] batch wall {wall:.1} s · refusals {refusals}/{n_questions} · \
+         plain refusals {plain_refusals}/{n_questions} · \
          plain-agreement {agreement}/{n_questions} · det {}",
         if determinism_ok { "✓" } else { "✗" }
     );
 
-    Ok(assemble_laya_lane_result(
+    // The shared wall: both columns came out of the SAME batch (the plain
+    // continuation is the engine's other output of the same decode — its
+    // latency columns are characterization-only like the replaced row's).
+    let durs = vec![per_case_ms; cases.len()];
+    let det = (Some(determinism_ok), Some(determinism_n));
+    let replaced_row = assemble_laya_lane_result(
         "cyborg",
         lane.checkpoint_name(),
         suite.name,
@@ -1179,11 +1223,26 @@ pub(super) fn run_cyborg_lane(
         probs,
         picks,
         confs,
-        vec![per_case_ms; cases.len()],
-        Some(determinism_ok),
-        Some(determinism_n),
+        durs.clone(),
+        det.0,
+        det.1,
         t_start.elapsed().as_secs_f64(),
-    ))
+    );
+    let plain_row = assemble_laya_lane_result(
+        "cyborg-plain",
+        crate::lanes::cyborg::PLAIN_MODEL,
+        suite.name,
+        cases,
+        leak_flags.map(|f| &f[..cases.len()]),
+        plain_probs,
+        plain_picks,
+        plain_confs,
+        durs,
+        det.0,
+        det.1,
+        t_start.elapsed().as_secs_f64(),
+    );
+    Ok((replaced_row, plain_row))
 }
 
 /// The elephant lane's thin construction + delegation (the shared core is

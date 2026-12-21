@@ -205,6 +205,11 @@ struct ComparisonLanes {
     mammoth: Option<LaneResult>,
     elephant: Option<LaneResult>,
     cyborg: Option<LaneResult>,
+    /// The cyborg lane's clean-Gemma reference row (Issue 148 task 3) —
+    /// the intact model's own picks from the SAME batches, a full
+    /// LaneResult so tables/publisher treat it like any comparison lane.
+    /// Checkpoint-independent; set whenever `cyborg` is.
+    cyborg_plain: Option<LaneResult>,
     opendecider: Option<LaneResult>,
     sensenova: Option<LaneResult>,
     paw: Option<crate::lanes::paw::PawLaneResult>,
@@ -451,6 +456,7 @@ fn run_suite(spec: &SuiteSpec, opts: &RunOptions, errors: &mut Vec<String>) -> O
         mammoth: comparison.mammoth,
         elephant: comparison.elephant,
         cyborg: comparison.cyborg,
+        cyborg_plain: comparison.cyborg_plain,
         opendecider: comparison.opendecider,
         sensenova: comparison.sensenova,
         paw: comparison.paw,
@@ -959,6 +965,35 @@ fn run_comparison_lanes(
     leak_flags: Option<&[bool]>,
     errors: &mut Vec<String>,
 ) -> ComparisonLanes {
+    // The cyborg pair runs BEFORE the literal (one engine invocation per
+    // suite yields BOTH rows — a second call would double the batch cost;
+    // the plain reference shares the checkpoint batch by construction).
+    let cyborg_pair = if opts.cyborg {
+        eprintln!("    cyborg: running…");
+        match run_cyborg_lane(&prepared.suite, opts.laya_max_questions, leak_flags) {
+            Ok((r, rp)) => {
+                for (label, row) in [("cyborg", &r), ("cyborg-plain", &rp)] {
+                    eprintln!(
+                        "    {label}: acc {:.4} · ece(maxp) {:.4} · p50 {:.1} ms · {} s",
+                        row.hard.accuracy,
+                        row.hard.ece,
+                        row.latency_p50_ms,
+                        (row.seconds * 10.0).round() / 10.0
+                    );
+                }
+                Some((r, rp))
+            }
+            Err(e) => {
+                errors.push(format!("{} (cyborg): {e}", spec.name));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let (cyborg_row, cyborg_plain_row) = cyborg_pair
+        .map(|(r, rp)| (Some(r), Some(rp)))
+        .unwrap_or((None, None));
     ComparisonLanes {
         // CLM comparison lane (Issue 019 T3 / `.issues/027`): the external
         // Contrastive-LM reference over `/v1/systemone` — their stack
@@ -1119,13 +1154,11 @@ fn run_comparison_lanes(
         // Cyborg-LM comparison lane (Issue 148): the published block-
         // replacement checkpoints through their `rollouts` batch interface
         // (JSONL subprocess; MEASUREMENT-ONLY — Gemma Model Derivatives).
-        cyborg: if opts.cyborg {
-            run_comparison_lane("cyborg", spec.name, errors, || {
-                run_cyborg_lane(&prepared.suite, opts.laya_max_questions, leak_flags)
-            })
-        } else {
-            None
-        },
+        // ONE engine invocation per suite yields BOTH rows — the checkpoint
+        // arm and the intact-model reference (the plain column rides the
+        // same batches) — so the pair cannot drift apart across runs.
+        cyborg: cyborg_row,
+        cyborg_plain: cyborg_plain_row,
         // opendecider self-hosted comparison lane (rethink Issue 038 /
         // Research 013): OpenDecider-nano via their `opendecider serve`.
         // The P0 gate (bar, one frozen read, fail classification) is
@@ -1884,9 +1917,13 @@ fn build_meta(opts: &RunOptions, box_start: crate::harness::box_state::BoxState)
                  score/noul questions are loud per-question refusals (the \
                  smoke suites are choice-only); determinism = the observed- \
                  repeat of the WHOLE batch once (temp-0 promises it; the \
-                 doubled batch cost is disclosed); the plain-Gemma agreement \
-                 count rides the metrics line (the fidelity→utility read's \
-                 raw material — where the replacement changed the answer); \
+                 doubled batch cost is disclosed); BOTH columns of every \
+                 batch are scored — the checkpoint row AND the clean-Gemma \
+                 reference row (the intact model's own picks, lane \
+                 cyborg-plain, checkpoint-independent — the fidelity→utility \
+                 read's baseline, Issue 148 task 3); the plain-Gemma agreement \
+                 count rides the metrics line (where the replacement changed \
+                 the answer); \
                  latency columns on a shared CPU box are characterization, \
                  never a claim (the bench-162 quarantine law); the batch \
                  CUTS at CYBORG_SMOKE_MAX_CASES (default 50 — the local \

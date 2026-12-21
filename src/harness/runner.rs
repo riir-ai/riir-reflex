@@ -2544,6 +2544,13 @@ pub struct SuiteResult {
     /// (JSONL subprocess). Absent when the lane did not run.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cyborg: Option<LaneResult>,
+    /// Issue 148 task 3: the cyborg lane's clean-Gemma reference row — the
+    /// INTACT base model's own picks parsed from the same batches the
+    /// checkpoint rows read (the engine runs plain and replaced side by
+    /// side). Checkpoint-independent; a full LaneResult so tables and the
+    /// publisher treat it like any comparison lane (lane "cyborg-plain").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cyborg_plain: Option<LaneResult>,
     /// rethink Issue 038 / Research 013: the OpenDecider-nano SELF-HOSTED
     /// comparison lane's row — the third encoder-candidate's P0 admission
     /// rig (Apache-2.0, ~400M Ettin-encoder-400m + MLP decision head) via

@@ -114,6 +114,14 @@ pub const DEFAULT_MAX_CASES: usize = 50;
 /// lane's shape).
 pub const UNCAPPED_ENV: &str = "CYBORG_ALLOW_UNCAPPED";
 
+/// The intact base model the engine runs beside EVERY replacement (each
+/// rollout record carries both continuations). The config's `[model].name`
+/// is the authority; the engine clone is pinned to the release that names
+/// gemma-3-270m (Issue 148's bring-up), and the plain reference row's
+/// model column spells it — never a second env knob (the reference is not
+/// selectable; it is the same decode's other output).
+pub const PLAIN_MODEL: &str = "gemma-3-270m";
+
 /// The license line (the bekko attribution law — external engines name
 /// their license in the lane line).
 pub const LICENSE_LINE: &str = "engine GPL-3.0 (external process only); \
@@ -304,16 +312,20 @@ impl CyborgLane {
 
     /// One decision batch over the capped cases: render → write the
     /// rollouts TOML → run the engine once → parse the JSONL → project.
-    /// Returns, per case, per question: `(one-hot probs, pick or None for a
-    /// refusal)`, plus `(engine wall seconds, refusal count, plain-model
-    /// agreement count)` as `(f64, usize, usize)`. The plain-vs-replaced
-    /// agreement count rides the return so the row can disclose where the
-    /// replacement changed the answer (the fidelity→utility read's raw
-    /// material).
+    /// Returns, per case, per question, TWO projected answer sets — the
+    /// REPLACED column (the checkpoint IS the arm; the lane's headline row)
+    /// and the PLAIN column (the intact model the engine runs beside every
+    /// replacement — the clean-Gemma reference arm of the full cell, Issue
+    /// 148 task 3; its answers are checkpoint-independent at temp-0, so
+    /// every checkpoint batch re-measures the same reference for free) —
+    /// plus `(engine wall seconds, refusal count, plain-model agreement
+    /// count)` as `(f64, usize, usize)`. The plain-vs-replaced agreement
+    /// count rides the return so the row can disclose where the replacement
+    /// changed the answer (the fidelity→utility read's raw material).
     pub fn decide_batch(
         &self,
         cases: &[SuiteCase],
-    ) -> Result<(BatchAnswers, f64, usize, usize), String> {
+    ) -> Result<(BatchAnswers, BatchAnswers, f64, usize, usize), String> {
         // Render every choice question; non-choice questions are counted
         // refusals, never rendered (the module law).
         let mut rendered: Vec<RenderedCase> = Vec::new();
@@ -333,7 +345,7 @@ impl CyborgLane {
             }
         }
         if rendered.is_empty() {
-            return Ok((Vec::new(), 0.0, refusals, 0));
+            return Ok((Vec::new(), Vec::new(), 0.0, refusals, 0));
         }
 
         // The rollouts file: the engine's own batch shape. One greedy
@@ -504,6 +516,7 @@ impl CyborgLane {
         let mut agreement = 0usize;
         let mut parse_refusals = 0usize;
         let mut out = vec![Vec::new(); cases.len()];
+        let mut plain_out = vec![Vec::new(); cases.len()];
         for (i, r) in rendered.iter().enumerate() {
             let replaced_pick = parse_answer(&replaced_texts[i], &r.keys);
             let plain_pick = parse_answer(&plain_texts[i], &r.keys);
@@ -519,9 +532,25 @@ impl CyborgLane {
                 probs[idx] = 1.0;
             }
             out[r.case_i].push((probs, replaced_pick));
+            let mut plain_probs = vec![0.0; n];
+            if let Some(idx) = plain_pick {
+                plain_probs[idx] = 1.0;
+            }
+            plain_out[r.case_i].push((plain_probs, plain_pick));
         }
-        Ok((out, wall, refusals + parse_refusals, agreement))
+        Ok((out, plain_out, wall, refusals + parse_refusals, agreement))
     }
+}
+
+/// The plain column's parse-refusal count for the batch (the disclosure
+/// line reads it beside the replaced column's) — recomputed from the
+/// projections the caller holds, never a second engine pass.
+pub fn plain_refusal_count(plain: &BatchAnswers) -> usize {
+    plain
+        .iter()
+        .flatten()
+        .filter(|(_, pick)| pick.is_none())
+        .count()
 }
 
 /// The `run` dir a config names — read from the TOML (one `run = "…"` line;

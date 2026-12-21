@@ -1,6 +1,7 @@
 # Issue 150: VerifierRefused — a reserved AbstainCause key fed by deterministic checker certificates
 
-**Status:** OPEN — UNCLAIMED (fusion idea, novelty TBD; delegated verdict AGREE round 2, session `747e0b07-d8f1-4b5e-9425-856b0491cd43`; filed from katgpt-rs `.research/721_SymbioteAI_Cortex_Living_Modular_Network.md`)
+**Status:** OPEN — claimed (fusion idea, novelty TBD; delegated verdict AGREE round 2, session `747e0b07-d8f1-4b5e-9425-856b0491cd43`; filed from katgpt-rs `.research/721_SymbioteAI_Cortex_Living_Modular_Network.md`)
+**Claimed:** zed-e7d3aacc@m3, 1797880998, expires 2026-12-23T20:00:00+00:00
 
 **Provenance:** SymbioteAI v3.0 / CORTEX Paper XII Proof 9 ("Organ 18 Metacognitive Self-Awareness"): abstention driven by HARD DETERMINISTIC VERIFIER OVERRIDES (UNSAT certificate / sandbox `EXEC_FAIL`) fused with learned signals — reported AUROC 0.9006 on n=455 held-out BBH, 100% honest abstention on n=120 UNSAT traps vs 47.5% baseline (source numbers self-authored; the MECHANISM is the adopt, never the magnitudes).
 

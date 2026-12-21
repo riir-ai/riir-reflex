@@ -1,7 +1,7 @@
 # Issue 148 — Cyborg-LM comparison lane (measurement-only)
 
 **Status:** PROPOSED — claimed. Origin: reflex `.research/021_Cyborg_Language_Models_Program_Replacement.md` (track A). Measurement-only posture, same class as the mammoth (CC BY-NC) and StartLux lanes: never a product lane, adoption fail-closed.
-**Claimed:** zed-321475ed@m3, 1797692882, expires 2026-12-21T15:08Z
+**Claimed:** zed-321475ed@m3, 1797895014, expires 2026-12-23T23:16Z
 
 ## What this measures
 

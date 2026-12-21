@@ -47,12 +47,12 @@ riir-infer-clef = { path = "../riir-infer/crates/riir-infer-clef", optional = tr
 # the HOSTED-ONLY reader is never compiled into this repo (the moat:
 # hosted vessels refuse here at the class gate).
 reflexer-vessel = { path = "../riir-reflexer/crates/reflexer-vessel", default-features = false, optional = true }
-# blake3: the small-file house hash for the MODELLESS engine — the fixture
-# digests, the G5 pairing check, the corpus-row digests (the `modelless` +
-# `corpus_db` features below). The LANE's hash-family rationale (SHA-256
-# weight pins, blake3 small-file pins) moved with the lane; its manifest
-# carries it now.
-blake3 = { version = "1", optional = true }
+# blake3: the small-file house hash — the modelless engine's fixture
+# digests, the G5 pairing check, the corpus-row digests, the suffix-table
+# provenance digest (ungated lib code), the laya lane's frozen-capture
+# pins. UNCONDITIONAL: the ungated suffix-table code hashes with it, so
+# the flag-OFF posture needs it too (the flag-OFF E0433 class).
+blake3 = { version = "1" }
 [features]
 # The Proposal 014 Phase-1 modelless decision engine (Plan 603 T1.3) is the
 # product of this repo and ships default-on the way an application crate's
@@ -70,7 +70,6 @@ modelless = [
     "katgpt-core/decision_wire",
     "katgpt-core/template_decode",
     "katgpt-core/certified_frontier",
-    "dep:blake3",
 ]
 # Issue 106 (katgpt-rs Issue 978 T5 consumer lane) — the ρ-per-suite + ρ-gated
 # cross-lane Procrustes probe. Forwards katgpt-core `nuisance_fraction`
@@ -208,12 +207,9 @@ verifier_abstain = ["modelless"]
 # substrate-side (the encoder-lane move): the model math + the whole lane
 # substrate live in the inference substrate's `riir-infer-laya` crate;
 # this feature simply forwards. `gemm` is the ONE kernel dep there.
-# `dep:blake3` rides along because the lane's gates (laya_riir_parity,
-# laya_batch_parity) + the laya_oracle_batch example hash the frozen
-# capture with it — without this row the `--no-default-features
-# --features laya-riir --all-targets` posture fails E0433 (the
-# parity-file blake3 usage predates the posture's last run).
-laya-riir = ["riir-infer-laya/laya-riir", "dep:blake3"]
+# blake3 (the lane's gates hash the frozen capture) is in-tree
+# unconditionally — no feature row needed.
+laya-riir = ["riir-infer-laya/laya-riir"]
 # The riir forward's OWN Metal backend — MOVED with the lane
 # (`riir-infer-laya/laya-riir-metal`, where the dep is macOS
 # TARGET-SCOPED, so the feature is inert on Linux/Windows instead of a
@@ -275,14 +271,14 @@ laya-riir-cuda = ["laya-riir", "riir-infer-laya/laya-riir-cuda"]
 # feature) must re-declare them, pointing at the parent's vendor/ tree.
 laya-riir-cubecl = ["laya-riir", "riir-infer-laya/laya-riir-cubecl"]
 # Warm-tier persistence for the harness via the released `ndb` BINARY
-# (Issue 007 P1): subprocess-only — zero storage-leaf cargo deps; the only
-# new package is blake3 (already in-tree via `modelless`). NATIVE-ONLY by
+# (Issue 007 P1): subprocess-only — zero storage-leaf cargo deps; blake3
+# (the binary-wire golden pin) is in-tree unconditionally. NATIVE-ONLY by
 # construction — must never join a wasm32 combo (the `trace_index` rule);
 # default-OFF and never in the release set. The consumer-side golden pin
 # against the real binary lives at
 # `src/harness/corpus_db.rs::binary_wire_golden_round_trip` (loud-skip
 # without the binary; run with NDB_BIN set for the full pin).
-corpus_db = ["dep:blake3"]
+corpus_db = []
 # Issue 024: the near-duplicate leak report (`src/harness/slice_leak.rs`).
 # A REPORT, not a runtime primitive: opt-in, zero deps, native-only, never
 # in the release set. Its G1 oracle is `scripts/slice_leak_probe.py`.
@@ -441,6 +437,14 @@ required-features = ["modelless"]
 # the wide authoring law.
 [[test]]
 name = "fixture_fleet_hygiene"
+required-features = ["modelless"]
+
+# Issue 144 T2 — the maximin-T frozen paired G1 cell. Imports the gated
+# runner slice + the calibration arms, so it carries the repo-birth row
+# (the i110 law — the i144 landing missed it; it died E0432 at
+# --no-default-features).
+[[test]]
+name = "i144_maximin_gate"
 required-features = ["modelless"]
 
 # Issue 090 C1 — the rubric-covariance + template probes: the score readout
@@ -625,4 +629,13 @@ required-features = ["modelless", "synth_div"]
 # (the i110 landing missed it; latent at --no-default-features).
 [[example]]
 name = "conflict_band_probe"
+required-features = ["modelless"]
+
+# The i072 T2b bodies exporter (issue 138 T5 prep): builds the shared
+# request bodies through the harness's own suite construction — imports
+# the gated runner slice, so it carries the same repo-birth row (the i144
+# class — the i072/138 landing missed it; it died E0432 at
+# --no-default-features).
+[[example]]
+name = "export_i072_bodies"
 required-features = ["modelless"]

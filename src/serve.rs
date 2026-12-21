@@ -1450,9 +1450,13 @@ fn handle_conn<const N: usize, const D: usize>(
                     // Default (and the `modelless` spelling): the fitted
                     // game head first (Plan 607's decoded Tetris head): a
                     // well-formed spot question is answered from the
-                    // boot-fitted head. Everything else — grammar-invalid
-                    // state, foreign question — falls through to the
-                    // cosine engine, which abstains off-corpus as before.
+                    // boot-fitted head. A foreign question — and an
+                    // unarmed build's grammar-invalid state — falls
+                    // through to the cosine engine, which abstains
+                    // off-corpus as before; behind `verifier_abstain` a
+                    // protocol-shaped grammar-invalid request abstains AT
+                    // the head lane (the verifier cause), never reaching
+                    // the engine.
                     if let Some(resp) = heads.respond(&parsed_req) {
                         json_response(
                             &mut writer,

@@ -1035,23 +1035,26 @@ fn abstain_causes_wire_shape_is_the_closed_taxonomy() {
         distance_gate: 1,
         density_gate: 0,
         grammar_invalid: 0,
+        verifier_refused: 0,
     };
     let j = serde_json::to_value(&c).unwrap();
     assert_eq!(
         j,
         serde_json::json!({"score_gate": 3, "distance_gate": 1, "grammar_invalid": 0})
     );
-    // The armed shape: the fourth key appears exactly when the arm fired.
+    // The armed shape: a key appears exactly when its count is nonzero
+    // (the density half rode this law first; the verifier key follows it).
     let armed = AbstainCauses {
         score_gate: 2,
         distance_gate: 0,
         density_gate: 5,
         grammar_invalid: 0,
+        verifier_refused: 4,
     };
     let ja = serde_json::to_value(&armed).unwrap();
     assert_eq!(
         ja,
-        serde_json::json!({"score_gate": 2, "distance_gate": 0, "density_gate": 5, "grammar_invalid": 0})
+        serde_json::json!({"score_gate": 2, "distance_gate": 0, "density_gate": 5, "grammar_invalid": 0, "verifier_refused": 4})
     );
 }
 
@@ -1065,6 +1068,7 @@ fn abstain_cause_and_abstained_flag_agree_by_construction() {
         AbstainCause::DistanceGate,
         AbstainCause::GrammarInvalid,
         AbstainCause::DensityGate,
+        AbstainCause::VerifierRefused,
     ] {
         assert_eq!(cause.abstained(), !matches!(cause, AbstainCause::Answered));
     }

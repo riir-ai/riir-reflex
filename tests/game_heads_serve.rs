@@ -7,9 +7,11 @@
 //!    byte-identically — the same drift detector the katgpt-rs side runs);
 //! 3. the fit (bit-deterministic; the published Bench 881 decoded-arm
 //!    anchors: λ=1, in-corpus 44/120, LOO 44/120);
-//! 4. the wire (a fixture question answered from the head; grammar-invalid
-//!    and foreign-question requests fall through to the abstaining engine;
-//!    every served response validates against its request).
+//! 4. the wire (a fixture question answered from the head; foreign
+//!    questions fall through to the abstaining engine, grammar-invalid
+//!    requests fall through — or, behind `verifier_abstain`, abstain AT
+//!    the head lane with the verifier cause; every served response
+//!    validates against its request).
 #![cfg(feature = "modelless")]
 
 use riir_reflex::game_heads::{
@@ -323,12 +325,24 @@ fn a_non_noul_or_foreign_question_falls_through() {
     req.questions[0].kind = QuestionKind::Choice;
     req.questions[0].options = vec!["a".into(), "b".into()];
     assert!(heads.respond(&req).is_none());
-    // A grammar-invalid state: refuse (falls through to the engine).
-    assert!(
-        heads
-            .respond(&spot_request("hello world", heads.question()))
-            .is_none()
-    );
+    // A grammar-invalid state: the certificate failure. Unarmed it falls
+    // through to the engine; armed it abstains AT the head lane with the
+    // verifier cause (the dedicated armed test pins the kind in full).
+    let gram = spot_request("hello world", heads.question());
+    #[cfg(not(feature = "verifier_abstain"))]
+    assert!(heads.respond(&gram).is_none());
+    #[cfg(feature = "verifier_abstain")]
+    {
+        let resp = heads.respond(&gram).expect("armed: the head lane refuses");
+        resp.validate_against(&gram)
+            .expect("the refusal validates against the request");
+        let a = &resp.answers[0];
+        assert!(a.outcome.is_none(), "the certificate refused: {a:?}");
+        assert!(a.probabilities.is_empty());
+        let reason = resp.routing.reason.as_deref().unwrap_or("");
+        assert!(reason.contains("verifier_refused"), "reason: {reason}");
+        assert!(reason.contains("grammar_decode"), "reason: {reason}");
+    }
 }
 
 #[test]
@@ -519,23 +533,29 @@ fn the_wire_serves_the_lanes_joined_turn() {
     );
     assert_public_reason(resp.routing.reason.as_deref().unwrap_or(""));
 
-    // Protocol strictness: wrong question count, a lane sentence out of its
-    // pinned position, and off-grammar lines all fall through.
+    // Protocol strictness: wrong question count, a lane sentence out of
+    // its pinned position, and off-grammar lines. The question count is
+    // the ROUTING shape (None in every posture); the positional law and
+    // decode are the head's CERTIFICATE — unarmed they fall through, armed
+    // they abstain at the head lane (the dedicated armed test pins those).
     let two_questions = DecisionRequest {
         state: req.state.clone(),
         questions: req.questions[..2].to_vec(),
     };
     assert!(heads.respond(&two_questions).is_none());
-    let swapped = DecisionRequest {
-        state: [sents[1].as_str(), sents[0].as_str(), sents[2].as_str()].join("\n"),
-        questions: req.questions.clone(),
-    };
-    assert!(heads.respond(&swapped).is_none(), "lane order is protocol");
-    let off_grammar = DecisionRequest {
-        state: "hello\nworld\nagain".into(),
-        questions: req.questions.clone(),
-    };
-    assert!(heads.respond(&off_grammar).is_none());
+    #[cfg(not(feature = "verifier_abstain"))]
+    {
+        let swapped = DecisionRequest {
+            state: [sents[1].as_str(), sents[0].as_str(), sents[2].as_str()].join("\n"),
+            questions: req.questions.clone(),
+        };
+        assert!(heads.respond(&swapped).is_none(), "lane order is protocol");
+        let off_grammar = DecisionRequest {
+            state: "hello\nworld\nagain".into(),
+            questions: req.questions.clone(),
+        };
+        assert!(heads.respond(&off_grammar).is_none());
+    }
 }
 
 // ══ the flappy v3 head (Bench 882 decoded arm, issue 011) ══
@@ -696,9 +716,11 @@ fn the_wire_serves_the_flappy_pair() {
         let _ = i;
     }
 
-    // Protocol strictness: one line only (no state context) falls through;
-    // an off-grammar option falls through; the tetris prompt on the same
-    // state falls through (pinned semantics).
+    // Protocol strictness: one line only (no state context); an
+    // off-grammar option; the tetris prompt on the same state (pinned
+    // semantics). The first two are the head's CERTIFICATE — unarmed they
+    // fall through, armed they abstain at the head lane; the foreign
+    // prompt misses the routing shape and falls through in every posture.
     let one_line = DecisionRequest {
         state: state_sentence.clone(),
         questions: vec![Question {
@@ -709,9 +731,22 @@ fn the_wire_serves_the_flappy_pair() {
             criteria: None,
         }],
     };
-    assert!(heads.respond(&one_line).is_none());
     let bad_opt = build("the bird does something ungrammatical.");
-    assert!(heads.respond(&bad_opt).is_none());
+    #[cfg(not(feature = "verifier_abstain"))]
+    {
+        assert!(heads.respond(&one_line).is_none());
+        assert!(heads.respond(&bad_opt).is_none());
+    }
+    #[cfg(feature = "verifier_abstain")]
+    for (name, req) in [("one_line", one_line), ("bad_opt", bad_opt)] {
+        let resp = heads
+            .respond(&req)
+            .unwrap_or_else(|| panic!("{name}: armed, the head lane refuses"));
+        assert!(resp.answers[0].outcome.is_none(), "{name}");
+        let reason = resp.routing.reason.as_deref().unwrap_or("");
+        assert!(reason.contains("verifier_refused"), "{name}: {reason}");
+        assert!(reason.contains("grammar_decode"), "{name}: {reason}");
+    }
     let foreign_prompt = DecisionRequest {
         state: format!("{state_sentence}\n{}", opt_sents[0]),
         questions: vec![Question {
@@ -723,4 +758,96 @@ fn the_wire_serves_the_flappy_pair() {
         }],
     };
     assert!(heads.respond(&foreign_prompt).is_none());
+}
+
+// ══ the verifier certificate (Issue 150, behind `verifier_abstain`) ══
+// A protocol-shaped request that fails its head's deterministic check
+// abstains AT the head lane — the checker's verdict, never a distribution
+// read. The unarmed fall-through is pinned above at each protocol.
+
+#[cfg(feature = "verifier_abstain")]
+#[test]
+fn verifier_armed_tetris_refuses_and_the_legal_answer_is_unchanged() {
+    let heads = build_heads();
+    // Off-grammar: the certificate refusal at the head lane.
+    let req = spot_request("hello world", heads.question());
+    let resp = heads
+        .respond(&req)
+        .expect("armed: a certificate-failed request abstains at the head lane");
+    resp.validate_against(&req)
+        .expect("the refusal validates against the request");
+    let a = &resp.answers[0];
+    assert!(a.outcome.is_none(), "the certificate refused: {a:?}");
+    assert!(a.probabilities.is_empty());
+    assert_eq!(a.confidence, 0.0);
+    let reason = resp.routing.reason.as_deref().unwrap_or("");
+    assert!(reason.contains("verifier_refused"), "reason: {reason}");
+    assert!(reason.contains("grammar_decode"), "reason: {reason}");
+    assert!(reason.contains("tetris"), "reason: {reason}");
+    assert_public_reason(reason);
+    // The legal fixture state still answers exactly as before — the accept
+    // path is byte-identical to the unarmed build.
+    let (sentence, _) = first_fixture_sentence();
+    let good = spot_request(&sentence, heads.question());
+    let resp = heads.respond(&good).expect("the legal answer stands");
+    resp.validate_against(&good)
+        .expect("the answer validates against the request");
+    assert!(resp.answers[0].outcome.is_some());
+    let expected = heads.score(&sentence).expect("scored");
+    assert!((resp.answers[0].probabilities[0] as f64 - expected).abs() < 1e-6);
+    assert!(
+        resp.routing
+            .reason
+            .as_deref()
+            .unwrap_or("")
+            .starts_with("game-head/")
+    );
+}
+
+#[cfg(feature = "verifier_abstain")]
+#[test]
+fn verifier_armed_lanes_refuses_certificate_failures() {
+    let heads = build_heads();
+    let (sents, _argmax) = first_lanes_turn();
+    let q = heads.lanes_question().to_string();
+    let turn = |state: String| DecisionRequest {
+        state,
+        questions: (0..3)
+            .map(|i| Question {
+                id: format!("q{i}"),
+                kind: QuestionKind::Noul,
+                prompt: q.clone(),
+                options: vec![],
+                criteria: None,
+            })
+            .collect(),
+    };
+    let assert_refused = |resp: katgpt_core::decision_wire::DecisionResponse| {
+        let reason = resp.routing.reason.as_deref().unwrap_or("").to_string();
+        assert!(reason.contains("verifier_refused"), "reason: {reason}");
+        assert!(reason.contains("lanes_joined_protocol"), "reason: {reason}");
+        assert!(reason.contains("lanes"), "reason: {reason}");
+        assert_public_reason(&reason);
+    };
+    // The positional law: lane sentences out of their pinned order.
+    let swapped = turn([sents[1].as_str(), sents[0].as_str(), sents[2].as_str()].join("\n"));
+    let resp = heads
+        .respond(&swapped)
+        .expect("armed: a positional mismatch abstains at the head lane");
+    resp.validate_against(&swapped)
+        .expect("the refusal validates against the request");
+    assert!(resp.answers.iter().all(|a| a.outcome.is_none()));
+    assert_refused(resp);
+    // Off-grammar lines.
+    let resp = heads
+        .respond(&turn("hello\nworld\nagain".into()))
+        .expect("armed: a decode failure abstains at the head lane");
+    assert!(resp.answers.iter().all(|a| a.outcome.is_none()));
+    assert_refused(resp);
+    // The joined protocol pins THREE lines.
+    let resp = heads
+        .respond(&turn(sents[..2].join("\n")))
+        .expect("armed: a line-count failure abstains at the head lane");
+    assert!(resp.answers.iter().all(|a| a.outcome.is_none()));
+    assert_refused(resp);
 }

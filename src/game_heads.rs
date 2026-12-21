@@ -46,9 +46,15 @@
 //!   (feature `vessel_public_read`, default-on) and installs them whole;
 //!   the tests pin each fit's bit-determinism plus the published
 //!   agreement anchors, and the vessel lane pins byte-identical answers;
-//! - grammar-invalid sentences, foreign questions and unknown inputs are
-//!   LOUD refusals here: they return `None` and the request falls through
-//!   to the cosine engine, which abstains off-corpus as before.
+//! - foreign questions and unknown inputs are LOUD refusals here: they
+//!   return `None` and the request falls through to the cosine engine,
+//!   which abstains off-corpus as before. A request that MATCHES a head's
+//!   protocol shape (the pinned `noul` prompt + question count) but FAILS
+//!   that head's certificate — grammar-invalid sentences, a joined state
+//!   out of its pinned order — falls through the same way; behind the
+//!   `verifier_abstain` feature it abstains AT the head lane instead, the
+//!   deterministic `verifier_refused` cause in the routing reason (the
+//!   checker's verdict, not a distributional one).
 //!
 //! Parse-precision note (katgpt-rs Bench 890 §G3): a future head fit whose
 //! result must land on the katgpt-rs-side head bytes needs the same
@@ -1085,6 +1091,58 @@ fn head_response(req: &DecisionRequest, ps: &[f64], reason: &str) -> DecisionRes
     }
 }
 
+/// The deterministic checker's failure kinds — the side vocabulary for the
+/// verifier refusals. The engine's closed taxonomy carries ONE reserved
+/// cause for all of them (`verifier_refused`, no payload — the wire shape
+/// is fixed across feature postures); the KIND rides the routing reason
+/// only, which is public wire text (no internal record ids).
+#[cfg(feature = "verifier_abstain")]
+#[derive(Clone, Copy)]
+enum VerifierKind {
+    /// Tetris / flappy: the head grammar failed to decode the request's
+    /// sentence(s) — or flappy's state is not the protocol's two lines.
+    GrammarDecode,
+    /// Lanes: the joined-state protocol failed — line count, decode, or
+    /// the position = lane law.
+    LanesJoinedProtocol,
+}
+
+#[cfg(feature = "verifier_abstain")]
+impl VerifierKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            VerifierKind::GrammarDecode => "grammar_decode",
+            VerifierKind::LanesJoinedProtocol => "lanes_joined_protocol",
+        }
+    }
+}
+
+/// The head lane's certificate refusal: a request that matches a head's
+/// protocol shape but fails its deterministic check abstains HERE instead
+/// of falling through to the cosine engine — whose distance-gate cause
+/// would misattribute a checker-rejected input to corpus geometry. Every
+/// question abstains (no outcome, no distribution); the confidence is 0.0
+/// by the same honesty the engine's abstentions carry.
+#[cfg(feature = "verifier_abstain")]
+fn verifier_refusal(req: &DecisionRequest, head: &str, kind: VerifierKind) -> DecisionResponse {
+    let answers = req
+        .questions
+        .iter()
+        .map(|q| Answer::abstain(q.id.clone(), 0.0))
+        .collect();
+    DecisionResponse {
+        answers,
+        routing: Routing {
+            lane: Lane::Modelless,
+            reason: Some(format!(
+                "game-head-verifier/{head}: {} certificate refused (verifier_refused)",
+                kind.as_str()
+            )),
+        },
+        calibration: Calibration::none(),
+    }
+}
+
 impl GameHeads {
     /// Fit all three heads from the given fixture texts (the published
     /// recipes) — the MINT-time constructor (the mint subcommand, the
@@ -1232,7 +1290,11 @@ impl GameHeads {
     /// Answer a `/decide` request when it matches one of the PRESENT game
     /// heads' pinned protocol shapes; `None` otherwise (fall through —
     /// the cosine engine abstains off-corpus as before). The prompts are
-    /// pairwise distinct, so at most one shape can match.
+    /// pairwise distinct, so at most one shape can match. A request that
+    /// matches a shape but FAILS the head's certificate falls through too
+    /// — except behind `verifier_abstain`, which returns the head lane's
+    /// own abstention (`verifier_refused`) instead of letting the cosine
+    /// engine misattribute the refusal to corpus distance.
     pub fn respond(&self, req: &DecisionRequest) -> Option<DecisionResponse> {
         let all_noul_with = |prompt: &str| {
             !req.questions.is_empty()
@@ -1245,42 +1307,58 @@ impl GameHeads {
         // its p (the site sends one question per option).
         if let Some(tetris) = &self.tetris
             && all_noul_with(&tetris.fit.question)
-            && let Some(p) = tetris.score(&req.state)
         {
-            let ps = vec![p; req.questions.len()];
-            return Some(head_response(
-                req,
-                &ps,
-                "game-head/tetris (corpus-fitted, decoded arm)",
-            ));
+            if let Some(p) = tetris.score(&req.state) {
+                let ps = vec![p; req.questions.len()];
+                return Some(head_response(
+                    req,
+                    &ps,
+                    "game-head/tetris (corpus-fitted, decoded arm)",
+                ));
+            }
+            #[cfg(feature = "verifier_abstain")]
+            return Some(verifier_refusal(req, "tetris", VerifierKind::GrammarDecode));
         }
         // Lanes: the joined-state protocol — three lane sentences, one per
         // line, exactly three questions; answer i is lane i's P(safe).
         if let Some(lanes) = &self.lanes
             && req.questions.len() == 3
             && all_noul_with(&lanes.fit.question)
-            && let Some(ps) = lanes.score_turn(&req.state)
         {
-            return Some(head_response(
+            if let Some(ps) = lanes.score_turn(&req.state) {
+                return Some(head_response(
+                    req,
+                    &ps,
+                    "game-head/lanes (corpus-fitted, lossless decoded arm)",
+                ));
+            }
+            #[cfg(feature = "verifier_abstain")]
+            return Some(verifier_refusal(
                 req,
-                &ps,
-                "game-head/lanes (corpus-fitted, lossless decoded arm)",
+                "lanes",
+                VerifierKind::LanesJoinedProtocol,
             ));
         }
         // Flappy: the (state, option) pair — exactly two lines, exactly
-        // one question; the answer is that option's P(clean).
-        let lines: Vec<&str> = req.state.lines().collect();
+        // one question; the answer is that option's P(clean). The two-line
+        // state is part of the certificate (the protocol's sentence
+        // shapes), not the routing shape.
         if let Some(flappy) = &self.flappy
             && req.questions.len() == 1
             && all_noul_with(&flappy.fit.question)
-            && lines.len() == 2
-            && let Some(p) = flappy.score_pair(lines[0], lines[1])
         {
-            return Some(head_response(
-                req,
-                &[p],
-                "game-head/flappy (corpus-fitted, v3 decoded arm)",
-            ));
+            let lines: Vec<&str> = req.state.lines().collect();
+            if lines.len() == 2
+                && let Some(p) = flappy.score_pair(lines[0], lines[1])
+            {
+                return Some(head_response(
+                    req,
+                    &[p],
+                    "game-head/flappy (corpus-fitted, v3 decoded arm)",
+                ));
+            }
+            #[cfg(feature = "verifier_abstain")]
+            return Some(verifier_refusal(req, "flappy", VerifierKind::GrammarDecode));
         }
         None
     }

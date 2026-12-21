@@ -2,8 +2,9 @@
 # riir-reflex local CI guard — the same lanes every sibling repo runs.
 # Layers (11): (1) clippy default -D warnings, (2) clippy --all-features,
 # (3) clippy --no-default-features (the flag-OFF posture must compile),
-# (4) cargo test (semantics gates, default features), (5) clippy at the
-# laya feature set, (6) the G2+G4 decision-set bench (full mode — cargo
+# (4) cargo test (semantics gates, default features), (5) clippy at each
+# lane's own feature set (+ the Issue-150 verifier head-lane gates), (6)
+# the G2+G4 decision-set bench (full mode — cargo
 # bench is release by construction: a latency gate in a debug build
 # measures an unoptimised binary), (7) the G5 laya parity gate (full
 # mode; SKIP-LOUD when no weights root resolves — a skip is a deferral,
@@ -150,10 +151,16 @@ fi
 
 if want_layer "5"; then
 LAYER_T0=$SECONDS
-echo "== [5/11] clippy at each lane's own feature set (laya-riir, laya-riir-metal, clef-ane)"
+echo "== [5/11] clippy at each lane's own feature set (laya-riir, laya-riir-metal, clef-ane, verifier_abstain) + the verifier head-lane gates"
 cargo clippy --all-targets --features laya-riir -- -D warnings
 cargo clippy --all-targets --features laya-riir-metal -- -D warnings
 cargo clippy --all-targets --features clef-ane -- -D warnings
+# Issue 150: the verifier-refusal posture — clippy at the armed feature,
+# then the game-heads serve gates at the SAME posture (a feature-gated
+# test run without its feature prints `ok. 0 passed` and proves nothing;
+# `verifier_abstain` implies `modelless` so this row is never a green zero).
+cargo clippy --all-targets --features verifier_abstain -- -D warnings
+cargo test --features verifier_abstain --test game_heads_serve
 
 echo "⏱ layer 5: $(( SECONDS - LAYER_T0 ))s"
 else

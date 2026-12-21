@@ -1598,6 +1598,13 @@ pub struct AbstainCauses {
     #[serde(skip_serializing_if = "is_zero")]
     pub density_gate: usize,
     pub grammar_invalid: usize,
+    /// Issue 150 — the deterministic verifier's verdict (the game-heads
+    /// serve lane's certificate arm, behind `verifier_abstain`). The
+    /// engine never sets it, so the count is zero on every engine-run
+    /// cell — skipped at zero per the density_gate law (later keys keep
+    /// old records byte-comparable).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub verifier_refused: usize,
 }
 
 /// `true` when `n == 0` — the `density_gate` key's serde skip predicate.
@@ -3287,6 +3294,9 @@ impl Eval {
                     // The engine never emits the serve-lane arm; the key is
                     // the reserved third of the closed taxonomy.
                     AbstainCause::GrammarInvalid => out.grammar_invalid += 1,
+                    // Issue 150: the verifier's verdict — the engine never
+                    // emits it either; the key is the reserved sixth.
+                    AbstainCause::VerifierRefused => out.verifier_refused += 1,
                     AbstainCause::Answered => {}
                 }
             }

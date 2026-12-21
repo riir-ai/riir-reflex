@@ -952,7 +952,12 @@ impl From<WireError> for EngineError {
 /// failed only the in-support-ness axis — the engine emits it only behind
 /// the `density_gate` feature with the knob armed; every other build
 /// carries it as the reserved fourth key (the `GrammarInvalid` posture,
-/// fixed wire shape across feature postures).
+/// fixed wire shape across feature postures). `VerifierRefused` (Issue
+/// 150) is the deterministic checker's verdict — a protocol-matching
+/// request whose state failed a verifier certificate (fixture legality /
+/// protocol membership) — emitted by the game-heads serve lane behind the
+/// `verifier_abstain` feature and never by the engine, so the key is the
+/// reserved sixth of the closed set (the same posture).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum AbstainCause {
@@ -962,6 +967,7 @@ pub enum AbstainCause {
     DistanceGate,
     GrammarInvalid,
     DensityGate,
+    VerifierRefused,
 }
 
 impl AbstainCause {
@@ -979,6 +985,7 @@ impl AbstainCause {
             AbstainCause::DistanceGate => "distance_gate",
             AbstainCause::GrammarInvalid => "grammar_invalid",
             AbstainCause::DensityGate => "density_gate",
+            AbstainCause::VerifierRefused => "verifier_refused",
         }
     }
 }

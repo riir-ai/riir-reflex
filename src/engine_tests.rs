@@ -1370,7 +1370,9 @@ fn question_distance_confidence_reproduces_the_gate_arm() {
             // The engine never compared this arm (score gate declined
             // first) — the recompute is a fresh read, no classification
             // to mirror.
-            AbstainCause::ScoreGate | AbstainCause::GrammarInvalid => {}
+            AbstainCause::ScoreGate
+            | AbstainCause::GrammarInvalid
+            | AbstainCause::VerifierRefused => {}
             AbstainCause::DensityGate => {
                 // density sits AFTER the distance arm in the cause chain:
                 // it firing implies the distance arm passed.
@@ -1381,4 +1383,19 @@ fn question_distance_confidence_reproduces_the_gate_arm() {
             }
         }
     }
+}
+
+#[test]
+fn verifier_refused_is_the_reserved_sixth_key() {
+    // Issue 150: the closed taxonomy grew by one reserved key. The
+    // discriminants are the per-cause dump's positional contract — a
+    // reordering would silently renumber every published cause share.
+    assert_eq!(AbstainCause::Answered as u8, 0);
+    assert_eq!(AbstainCause::ScoreGate as u8, 1);
+    assert_eq!(AbstainCause::DistanceGate as u8, 2);
+    assert_eq!(AbstainCause::GrammarInvalid as u8, 3);
+    assert_eq!(AbstainCause::DensityGate as u8, 4);
+    assert_eq!(AbstainCause::VerifierRefused as u8, 5);
+    assert_eq!(AbstainCause::VerifierRefused.as_str(), "verifier_refused");
+    assert!(AbstainCause::VerifierRefused.abstained());
 }

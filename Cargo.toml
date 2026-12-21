@@ -191,6 +191,18 @@ basis_cert = ["katgpt-core/diagnostics"]
 # wired into any shipped posture (the plan's T2 law); promotion is the
 # plan-627 GOAT (T3), owner-gated.
 set_refine = []
+# Issue 150: the game-heads serve lane's deterministic VERIFIER certificate
+# — a request that matches a head's protocol shape (the pinned `noul`
+# prompt + question count) but fails that head's check (grammar decode,
+# the lanes joined-state protocol) abstains AT the head lane with the
+# engine taxonomy's reserved `verifier_refused` cause named in the routing
+# reason, instead of falling through to the cosine engine whose distance
+# cause would misattribute a checker-rejected input to corpus geometry.
+# Unarmed builds fall through byte-identically (the reserved key is
+# carried by every build; only the emitter is gated). Opt-in; implies
+# `modelless` (the heads lane's posture) so the guard's armed test row is
+# never a green zero. Never in default.
+verifier_abstain = ["modelless"]
 # The riir-OWNED forward — the ONE laya backend (the candle reference
 # lane was removed by `.issues/006`, owner directive 2026-09-22) — MOVED
 # substrate-side (the encoder-lane move): the model math + the whole lane

@@ -12,21 +12,23 @@
 set -e
 cd /Users/kat/git/riir-reflex
 
-# forwarder: up if anything answers on 8791; else start one (idempotent)
-if ! curl -s --max-time 2 -o /dev/null http://127.0.0.1:8791/ 2>/dev/null; then
-  echo "[t7clef2] starting forwarder"
+# forwarder: up if anything answers on 8792; else start one (idempotent).
+# ⚠ 8791 is SQUATTED on this box (a seal-tactics static_serve.py since 12-21 19:50 —
+# PID 68237, another lane's dev server, not killed): our forwarder moves to 8792.
+if ! curl -s --max-time 2 -o /dev/null http://127.0.0.1:8792/ 2>/dev/null; then
+  echo "[t7clef2] starting forwarder on 8792"
   set -a; . /Users/kat/git/riir-refine/.env; set +a
-  CLEF_BEARER="$CLOUDFLARE_OPS_API_TOKEN" nohup node .raw/clef_fwd/forwarder.mjs \
+  FWD_PORT=8792 CLEF_BEARER="$CLOUDFLARE_OPS_API_TOKEN" nohup node .raw/clef_fwd/forwarder.mjs \
     > .raw/clef_fwd/fwd_t7.log 2>&1 &
   sleep 2
 fi
-curl -s --max-time 2 -o /dev/null http://127.0.0.1:8791/ || { echo "forwarder down — refuse"; exit 2; }
+curl -s --max-time 2 -o /dev/null http://127.0.0.1:8792/ || { echo "forwarder down — refuse"; exit 2; }
 
 cargo build --release --bin harness
 
 export CLEF_MODEL=clef-2
 export CLEF_ACCOUNT_ID=7e11517c4dd4f6e9cede7da9b60d66eb
-export CLEF_SERVE_URL=http://127.0.0.1:8791
+export CLEF_SERVE_URL=http://127.0.0.1:8792
 export CLEF_SMOKE_MAX_CASES=20000
 export SEAL_OPTIONS_FILE=""
 

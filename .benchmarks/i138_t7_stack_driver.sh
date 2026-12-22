@@ -14,10 +14,11 @@
 # Accuracy rows are load-invariant (bench 111 record law); latency stays disclosed,
 # never quoted. Runs EXCLUSIVE on bmo (queued behind the sheriff via rig run).
 set -e
+GH=https://github.com/riir-ai/riir-reflex.git
+# bmo's origin may point at the amo clone, not GitHub — fetch/push the GitHub URL explicitly
 cd "$HOME/git/riir-reflex" || exit 2
-git fetch origin develop
-# ff-sync; detach to origin/develop when a local branch blocks the ff (artifacts-only commit pushes HEAD:develop)
-git merge --ff-only origin/develop 2>/dev/null || git checkout --detach origin/develop
+git fetch "$GH" develop
+git merge --ff-only FETCH_HEAD 2>/dev/null || git checkout --detach FETCH_HEAD
 if git status --porcelain | grep -v '^??' >/dev/null 2>&1; then
   echo "T7 STACK DRIVER: tracked dirt in the checkout — refuse (another lane's tree)"; exit 2
 fi
@@ -48,6 +49,6 @@ LAYA_DEVICE=metal target/release/harness \
 # land the artifacts (the pairing substrate must be fetchable by the assembly lane)
 git add "$OUT"
 git commit -m "bench(i138 T7): the our-stack paired-read cells (--dump-items; groupA cascade banking77+clinc150, groupB laya when2call+bfcl+api_bank) [bmo]"
-git pull --rebase origin develop 2>/dev/null || true
-git push origin HEAD:develop
+git pull --rebase "$GH" develop 2>/dev/null || true
+git push "$GH" HEAD:develop || { echo 'GitHub push FAILED — falling back to origin (may be the amo hub)'; git push origin HEAD:develop; }
 echo "T7_STACK_CELLS_DONE"

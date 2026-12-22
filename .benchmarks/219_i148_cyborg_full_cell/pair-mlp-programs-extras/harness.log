@@ -1,0 +1,126 @@
+harness: datasets /private/tmp/i148cell/riir-reflex/.raw/datasets · suites []
+═══ suite typed_decisions ═══
+    400 cases / 2000 questions · 4 domains
+    slice-integrity: test 400 (fnv1a64-287d5f73a11932cd) · cal 100 (fnv1a64-0b6e8426558b0d1e) · pool 1100 (fnv1a64-a1679de56e9278b1) · OK
+    readout-report: best-on-cal max_prob (dispatch 0.3005, max_prob 0.1050, inv_entropy 0.3005 vs dispatch 0.3005; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.2940 · ece(maxp) 0.0860 · p50 0.601 ms · 0.7 s
+    laya[typed]: running…
+    laya[english]: running…
+    laya[multilingual]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 82.4 s · refusals 50/50 · plain refusals 30/50 · plain-agreement 0/50 · det ✓
+    cyborg: acc 0.3000 · ece(maxp) 0.0400 · p50 8243.0 ms · 164.8 s
+    cyborg-plain: acc 0.3000 · ece(maxp) 0.3400 · p50 8243.0 ms · 164.8 s
+═══ suite ag_news ═══
+    gold overlay: 15 rows relabelled (content-obvious upstream errors, symmetric 62-row audit — issue 126 / Bench 202 addendum); applied to BOTH lanes; upstream-pure numbers published beside
+    400 cases / 400 questions · 4 domains
+    slice-integrity: test 400 (fnv1a64-238133933bb8d6fc) · cal 200 (fnv1a64-96c58e69e7c6048e) · pool 19800 (fnv1a64-996876e41929dc33) · OK
+    readout-report: best-on-cal max_prob (dispatch 0.4845, max_prob 0.2262, inv_entropy 0.4845 vs dispatch 0.4845; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.4025 · ece(maxp) 0.1440 · p50 0.113 ms · 0.2 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 126.5 s · refusals 35/50 · plain refusals 27/50 · plain-agreement 3/50 · det ✓
+    cyborg: acc 0.4000 · ece(maxp) 0.1650 · p50 2529.0 ms · 252.9 s
+    cyborg-plain: acc 0.2800 · ece(maxp) 0.3650 · p50 2529.0 ms · 252.9 s
+═══ suite emotion ═══
+    400 cases / 400 questions · 6 domains
+    slice-integrity: test 400 (fnv1a64-36f3eb1067bed96a) · cal 200 (fnv1a64-f2ec48ed7070889c) · pool 15799 (fnv1a64-8ef2b2af400721fd) · OK
+    readout-report: best-on-cal max_prob (dispatch 0.1449, max_prob 0.0245, inv_entropy 0.1449 vs dispatch 0.1449; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.2750 · ece(maxp) 0.1053 · p50 0.087 ms · 0.2 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 102.7 s · refusals 46/50 · plain refusals 3/50 · plain-agreement 1/50 · det ✓
+    cyborg: acc 0.2800 · ece(maxp) 0.2067 · p50 2053.0 ms · 205.3 s
+    cyborg-plain: acc 0.3200 · ece(maxp) 0.6900 · p50 2053.0 ms · 205.3 s
+═══ suite sst5 ═══
+    600 cases / 600 questions · 5 domains
+    slice-integrity: test 600 (fnv1a64-67fe9666fa0c3a6f) · cal 200 (fnv1a64-d210e7c6707c3d40) · pool 8333 (fnv1a64-b46434b82644c53b) · OK
+    readout-report: best-on-cal max_prob (dispatch 0.2442, max_prob 0.0340, inv_entropy 0.2442 vs dispatch 0.2442; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.2017 · ece(maxp) 0.0087 · p50 0.070 ms · 0.2 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 0.0 s · refusals 50/50 · plain refusals 0/50 · plain-agreement 0/50 · det ✓
+    cyborg: acc 0.1400 · ece(maxp) 0.0600 · p50 0.0 ms · 0 s
+    cyborg-plain: acc 0.1400 · ece(maxp) 0.0600 · p50 0.0 ms · 0 s
+═══ suite prompt_injections ═══
+    116 cases / 116 questions · 2 domains
+    slice-integrity: test 116 (fnv1a64-a6a375f0273e0bef) · cal 100 (fnv1a64-a45e6561b2a98ff1) · pool 446 (fnv1a64-8b32b961bbd47195) · OK
+    readout-report: best-on-cal max_prob (dispatch 0.4999, max_prob 0.0055, inv_entropy 0.4999 vs dispatch 0.4999; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.4828 · ece(maxp) 0.0228 · p50 0.053 ms · 0 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 0.0 s · refusals 50/50 · plain refusals 0/50 · plain-agreement 0/50 · det ✓
+    cyborg: acc 0.6600 · ece(maxp) 0.1600 · p50 0.0 ms · 0 s
+    cyborg-plain: acc 0.6600 · ece(maxp) 0.1600 · p50 0.0 ms · 0 s
+═══ suite xnli_en ═══
+    300 cases / 300 questions · 3 domains
+    slice-integrity: test 300 (fnv1a64-614262484399affa) · cal 200 (fnv1a64-b8126a40673cc7c6) · pool 19800 (fnv1a64-f3f8f200eba61985) · OK
+    readout-report: best-on-cal max_prob (dispatch 0.3196, max_prob 0.0238, inv_entropy 0.3196 vs dispatch 0.3196; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.3400 · ece(maxp) 0.0055 · p50 0.066 ms · 0.1 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 121.3 s · refusals 4/50 · plain refusals 1/50 · plain-agreement 0/50 · det ✓
+    cyborg: acc 0.4000 · ece(maxp) 0.6133 · p50 2426.0 ms · 241.4 s
+    cyborg-plain: acc 0.3400 · ece(maxp) 0.6467 · p50 2426.0 ms · 241.4 s
+═══ suite massive_intent_en ═══
+    300 cases / 300 questions · 59 domains
+    slice-integrity: test 300 (fnv1a64-328f111f90d7a0c1) · cal 200 (fnv1a64-74b76416cdd836d5) · pool 11314 (fnv1a64-fb5a4f0d9147dc0d) · OK
+    readout-report: best-on-cal dispatch (dispatch 0.3684, max_prob 0.3684, inv_entropy 0.4270 vs dispatch 0.3684; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.6100 · ece(maxp) 0.5454 · p50 0.076 ms · 0.1 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 145.3 s · refusals 28/50 · plain refusals 1/50 · plain-agreement 5/50 · det ✓
+    cyborg: acc 0.1000 · ece(maxp) 0.3920 · p50 2905.0 ms · 289.7 s
+    cyborg-plain: acc 0.0800 · ece(maxp) 0.9010 · p50 2905.0 ms · 289.7 s
+═══ suite banking77 ═══
+    500 cases / 500 questions · 77 domains
+    slice-integrity: test 500 (fnv1a64-cb0b5cbcb0cdfcce) · cal 200 (fnv1a64-8f14f68a2e55799f) · pool 9793 (fnv1a64-14a38d138e218d1b) · OK
+    readout-report: best-on-cal dispatch (dispatch 0.3791, max_prob 0.3791, inv_entropy 0.3934 vs dispatch 0.3791; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.3940 · ece(maxp) 0.3780 · p50 0.267 ms · 0.5 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 291.9 s · refusals 50/50 · plain refusals 0/50 · plain-agreement 0/50 · det ✓
+    cyborg: acc 0.0200 · ece(maxp) 0.0070 · p50 5837.0 ms · 584.1 s
+    cyborg-plain: acc 0.0200 · ece(maxp) 0.9800 · p50 5837.0 ms · 584.1 s
+═══ suite semantic_defects ═══
+    102 cases / 102 questions · 6 domains
+    modelless: acc 0.1961 · ece(maxp) 0.0248 · p50 0.032 ms · 0 s
+    laya[english]: running…
+    cyborg: running…
+    [cyborg] checkpoint=pair-mlp-programs-extras config=m3-bringup.toml new_tokens=8 (engine GPL-3.0 (external process only); checkpoints = Gemma Model Derivatives — MEASUREMENT-ONLY, adoption fail-closed (reflex Issue 148))
+    [cyborg] spend ceiling: cutting to 50 questions (CYBORG_SMOKE_MAX_CASES; CYBORG_ALLOW_UNCAPPED=1 lifts the cut)
+    [cyborg] batch wall 144.7 s · refusals 50/50 · plain refusals 48/50 · plain-agreement 0/50 · det ✓
+    cyborg: acc 0.3400 · ece(maxp) 0.1733 · p50 2894.0 ms · 289.6 s
+    cyborg-plain: acc 0.3200 · ece(maxp) 0.2000 · p50 2894.0 ms · 289.6 s
+harness: wrote .benchmarks/148_cyborg_full_cell/pair-mlp-programs-extras/results.json
+harness: wrote .benchmarks/148_cyborg_full_cell/pair-mlp-programs-extras/TABLES.md
+harness: 11 absence(s)/error(s):
+  - typed_decisions (laya/typed): laya-riir feature off
+  - typed_decisions (laya/english): laya-riir feature off
+  - typed_decisions (laya/multilingual): laya-riir feature off
+  - ag_news (laya/english): laya-riir feature off
+  - emotion (laya/english): laya-riir feature off
+  - sst5 (laya/english): laya-riir feature off
+  - prompt_injections (laya/english): laya-riir feature off
+  - xnli_en (laya/english): laya-riir feature off
+  - massive_intent_en (laya/english): laya-riir feature off
+  - banking77 (laya/english): laya-riir feature off
+  - semantic_defects (laya/english): laya-riir feature off
+harness: PASSED WITH ABSENCES — 9 suite(s), 11 absence(s) listed above and in TABLES.md
+- mid-run load watch (sprint!136): samples=65 unread=0 window=2032.3s cadence=30s min=4.30 load_mid_run_max=6.71 mean=5.37 max@744s — ⛔ load_mid_run_max=6.71 exceeds 6 — the window did NOT hold; out-of-spec beside the launch gate (sprint!020 round-3 precedent)

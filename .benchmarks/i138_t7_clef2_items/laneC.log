@@ -1,0 +1,42 @@
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["bfcl"]
+═══ suite bfcl ═══
+harness: wrote .benchmarks/i138_t7_clef2_items/bfcl/results.json
+harness: wrote .benchmarks/i138_t7_clef2_items/bfcl/TABLES.md
+harness: --dump-items total: 0 item line(s)
+harness: 1 absence(s)/error(s):
+  - bfcl: bfcl: SKIPPED — corpus-optional LLM-lane only (issue 114 T3): no lawful train pool exists for the modelless lane; compile with --features laya-riir (or clm-lane) to run this suite
+harness: PASSED WITH ABSENCES — 0 suite(s), 1 absence(s) listed above and in TABLES.md
+- mid-run load watch (sprint!136): samples=0 unread=0 window=2.4s cadence=30s min=? load_mid_run_max=? mean=? max@? — window shorter than one cadence; no mid-run sample taken
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["clinc150"]
+═══ suite clinc150 ═══
+    500 cases / 500 questions · 151 domains
+    slice-integrity: test 500 (fnv1a64-317d15fe5a26d022) · cal 200 (fnv1a64-7dc66be93f3e9b96) · pool 15050 (fnv1a64-705b33da11fdd028) · OK
+    readout-report: best-on-cal dispatch (dispatch 0.3763, max_prob 0.3763, inv_entropy 0.3829 vs dispatch 0.3763; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
+    modelless: acc 0.3520 · ece(maxp) 0.3433 · p50 0.765 ms · 1.4 s
+    clef: running…
+harness: wrote .benchmarks/i138_t7_clef2_items/clinc150/results.json
+harness: wrote .benchmarks/i138_t7_clef2_items/clinc150/TABLES.md
+harness: wrote .benchmarks/i138_t7_clef2_items/clinc150/items/clinc150.jsonl (1 lane(s), 500 item line(s))
+harness: --dump-items total: 500 item line(s)
+harness: 1 absence(s)/error(s):
+  - clinc150 (clef): clef round trip (clef-probe) -> HTTP 501: <!DOCTYPE HTML>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <style type="text/css">
+            :root {
+                color-scheme: light dark;
+            }
+        </style>
+        <title>Error response</title>
+    </head>
+    <body>
+        <h1>Error response</h1>
+        <p>Error code: 501</p>
+        <p>Message: Unsupported method ('POST').</p>
+        <p>Error code explanation: 501 - Server does not support this operation.</p>
+    </body>
+</html>
+
+harness: PASSED WITH ABSENCES — 1 suite(s), 1 absence(s) listed above and in TABLES.md
+- mid-run load watch (sprint!136): samples=0 unread=0 window=5.1s cadence=30s min=? load_mid_run_max=? mean=? max@? — window shorter than one cadence; no mid-run sample taken

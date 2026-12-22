@@ -1,0 +1,9 @@
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["when2call"]
+═══ suite when2call ═══
+harness: wrote .benchmarks/i138_t7_clef2_items/when2call/results.json
+harness: wrote .benchmarks/i138_t7_clef2_items/when2call/TABLES.md
+harness: --dump-items total: 0 item line(s)
+harness: 1 absence(s)/error(s):
+  - when2call: when2call: SKIPPED — corpus-optional LLM-lane only (issue 114 T3): no lawful train pool exists for the modelless lane; compile with --features laya-riir (or clm-lane) to run this suite
+harness: PASSED WITH ABSENCES — 0 suite(s), 1 absence(s) listed above and in TABLES.md
+- mid-run load watch (sprint!136): samples=0 unread=0 window=2.3s cadence=30s min=? load_mid_run_max=? mean=? max@? — window shorter than one cadence; no mid-run sample taken

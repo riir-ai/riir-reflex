@@ -108,6 +108,20 @@ if [ ! -d "$ENG/data/clm-data-v1" ] || [ -z "$(ls -A "$ENG/data/clm-data-v1" 2>/
         --revision "$DATASET_REV" --local-dir data/clm-data-v1)
 fi
 
+# The programs map: the engine's own `import` builds runs/<run>/programs.jsonl
+# (16,192 members + 7,365 extras) from the published dataset — the rollouts
+# path reads it for EVERY replaced-model batch (open_chat →
+# read_saved_programs; the m3 bring-up's proof-ladder step 1). A fresh rig
+# without it dies on FileNotFoundError (retry5 measured 2026-12-22
+# 18:06Z). Idempotent on the file's existence.
+if [ ! -f "$ENG/runs/m3-bringup/programs.jsonl" ]; then
+    echo "[cell] engine import: building runs/m3-bringup/programs.jsonl (minutes)"
+    (cd "$ENG" && uv run cyborg-clm import m3-bringup.toml)
+    [ -f "$ENG/runs/m3-bringup/programs.jsonl" ] || {
+        echo "REFUSAL: engine import produced no programs.jsonl" >&2; exit 3;
+    }
+fi
+
 # The modelless floor's datasets (the harness data home). SUITES filter =
 # ONLY the dataset-bearing default suites (semantic_defects is synthetic;
 # the named-only suites the cell never runs stay OUT — their fetches have

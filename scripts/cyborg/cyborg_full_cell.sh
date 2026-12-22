@@ -108,11 +108,15 @@ if [ ! -d "$ENG/data/clm-data-v1" ] || [ -z "$(ls -A "$ENG/data/clm-data-v1" 2>/
         --revision "$DATASET_REV" --local-dir data/clm-data-v1)
 fi
 
-# The modelless floor's datasets (the harness data home; idempotent — the
-# fetch script skips what the blake3 manifest already holds).
-if [ ! -d .raw/datasets ] || [ -z "$(ls -A .raw/datasets 2>/dev/null)" ]; then
-    ./scripts/fetch_datasets.sh
-fi
+# The modelless floor's datasets (the harness data home). SUITES filter =
+# ONLY the dataset-bearing default suites (semantic_defects is synthetic;
+# the named-only suites the cell never runs stay OUT — their fetches have
+# their own prerequisites, e.g. home_appliance's decision-index clone, and
+# one unfiltered FAIL aborted the first cell attempt 2026-12-22). The fetch
+# is idempotent (existing pages skip by row count) — always run it, never
+# gate on the dir's existence (a partial prior fetch must still complete).
+CELL_DATASETS="typed_decisions,ag_news,emotion,sst5,prompt_injections,xnli_en,massive_intent_en,banking77"
+SUITES="$CELL_DATASETS" ./scripts/fetch_datasets.sh
 
 # ── 3. the committed bring-up posture at the engine root ──
 cp scripts/cyborg/m3-bringup.toml "$ENG/m3-bringup.toml"

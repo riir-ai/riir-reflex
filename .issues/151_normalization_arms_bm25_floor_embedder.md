@@ -1,6 +1,7 @@
 # Issue 151: Normalization arms — BM25 floor strength + normalized embedder lever (Racine distill)
 
-**Status:** Open — unclaimed
+**Status:** Open — claimed by zed-b79829b7@amo
+**Claimed:** zed-b79829b7@amo epoch=1797968564 expires=2026-12-24T19:42:44+00:00
 **Routing:** reflex harness/floor lane (`src/bm25_floor.rs`, Research 679 doctrine, Issue 121 instruments) — claimable, no lease held
 **Source:** [riir-infer/.research/069_Racine_Retrieval_Normalization_Design_Debt.md](../.research/069_Racine_Retrieval_Normalization_Design_Debt.md) (arXiv:2612.31336)
 **Date:** 2026-12-23

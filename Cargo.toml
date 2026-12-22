@@ -84,6 +84,15 @@ rho_probe = ["katgpt-core/diagnostics"]
 # in RELEASE_FEATURES; feature-off the flag refuses at the CLI and the
 # floor's standing word rule is byte-identical.
 snowball = ["katgpt-core/snowball"]
+# Issue 151 T3 — the normalized-embedder lever (`embed_norm`): the
+# hashed-feature LEXICON normalizes (stem + stopword-minus-negation at
+# the `lexicon_hash` seam — one home, both projections, never a
+# divergent lexicon). Implies `snowball`. Measurement-only, never in
+# RELEASE_FEATURES; feature-off compiles the lane to nothing and the
+# embed path is byte-identical (G3 by construction). The A/B bars live
+# in the issue's pre-registration; a losing read lands as the recorded
+# negative (the mattr_k_poc posture).
+embed_norm = ["snowball"]
 # Plan 015 T2 — the derived lane's pmi-svd COMPUTE (the interpreter's
 # heavy arm: PPMI co-occurrence + the Gram matrix's cyclic-Jacobi
 # eigendecomposition, std-only, deterministic). Opt-in: the feature

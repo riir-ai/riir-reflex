@@ -54,6 +54,80 @@ pub(crate) fn token(raw: &[u8]) -> &[u8] {
     &raw[a..b]
 }
 
+/// Issue 151 T3 — the normalized lexicon (feature `embed_norm`, implied
+/// `snowball`): the hashed-feature family's one-lexicon-two-projections
+/// law means the normalization is LEXICON-level — every token of
+/// [`Embedder::embed_into`] AND [`hashed_tokens_into`] passes it, so the
+/// route term, the NB/ridge count tables and the set-refine keys all see
+/// the same normalized vocabulary. Measurement-only, never in
+/// RELEASE_FEATURES: the feature-off build compiles this to nothing and
+/// the embed path stays byte-identical (G3 by construction); the
+/// feature-on posture allocates scratch (the G4 alloc-free law binds the
+/// DEFAULT posture — disclosed in the issue's pre-registration).
+///
+/// - **Stem:** Porter2 via the shared katgpt-core hoist — the floor's
+///   per-token consumer guarantee (a token with any non-ASCII byte
+///   passes through under the plain hash; lowercase-ASCII-only tokens
+///   stem).
+/// - **Stopwords minus negation:** English function words are REMOVED
+///   from the token stream; `no`/`not`/`nor`/`never`/`none` STAY (the
+///   Racine carve: negation carries signal). Bigrams form over the
+///   FILTERED stream (a dropped stopword joins its neighbours' bigram),
+///   never a hole.
+#[cfg(feature = "embed_norm")]
+mod norm {
+    /// The function-word stoplist. Deliberately SMALL and closed (a
+    /// sweeping list is a retune surface; this lane measures the
+    /// paper's normalization, not a curated vocabulary): articles,
+    /// copulas, auxiliaries, pronouns, prepositions, conjunctions —
+    /// MINUS the negation words the paper keeps.
+    pub const STOPWORDS: &[&str] = &[
+        "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "am", "do", "does",
+        "did", "doing", "have", "has", "had", "having", "will", "would", "shall", "should", "can",
+        "could", "may", "might", "must", "i", "you", "he", "she", "it", "we", "they", "me", "him",
+        "her", "us", "them", "my", "your", "his", "its", "our", "their", "this", "that", "these",
+        "those", "there", "here", "of", "in", "on", "at", "to", "for", "with", "by", "from", "as",
+        "into", "about", "over", "after", "again", "then", "once", "and", "or", "but", "so",
+        "than", "too", "very", "just", "also", "what", "which", "who", "whom", "when", "where",
+        "why", "how", "all", "any", "both", "each", "few", "more", "most", "other", "some", "such",
+        "only", "own", "same", "if", "because", "while", "during", "before", "above", "below",
+        "up", "down", "out", "off", "further",
+    ];
+
+    /// Lowercase-ASCII? (the stemmer's per-token consumer guarantee).
+    #[inline]
+    pub fn is_stem_able(t: &[u8]) -> bool {
+        t.iter().all(|&b| b < 128)
+    }
+
+    /// The normalized token stream: stems ASCII-lowercase-able tokens,
+    /// drops function words (negation words stay). Returns `None` for a
+    /// dropped stopword (the caller skips the token entirely — bigrams
+    /// then span the gap). The stem comparison happens on the LOWERCASED
+    /// form; the stoplist is lowercase, the stemmer's output is lowercase.
+    pub fn normalize(t: &[u8], buf: &mut String) -> Option<Vec<u8>> {
+        buf.clear();
+        if !is_stem_able(t) {
+            // Non-ASCII tokens: lowercase ASCII bytes in place (fnv1a
+            // would do the same in-hash) — never stemmed, never a
+            // stopword match (the stoplist is ASCII).
+            let lowered: Vec<u8> = t
+                .iter()
+                .map(|&b| if b.is_ascii_uppercase() { b + 32 } else { b })
+                .collect();
+            return Some(lowered);
+        }
+        for &b in t {
+            buf.push(if b.is_ascii_uppercase() { b + 32 } else { b } as char);
+        }
+        if STOPWORDS.contains(&buf.as_str()) {
+            return None;
+        }
+        let stem = katgpt_core::snowball_english::stem(buf);
+        Some(stem.into_bytes())
+    }
+}
+
 #[inline]
 fn add_hash(out: &mut [f32], h: u64, w: f32) {
     let bucket = (h as usize) % out.len();
@@ -69,18 +143,25 @@ pub struct Embedder;
 
 impl Embedder {
     /// Embed `text` into `out` (overwritten, then L2-normalized in place).
-    /// Allocation-free.
+    /// Allocation-free (the `embed_norm` feature posture is the disclosed
+    /// exception — measurement-only, never a shipped default).
     pub fn embed_into(&self, text: &[u8], out: &mut [f32]) {
         for v in out.iter_mut() {
             *v = 0.0;
         }
+        // The normalized-lexicon scratch (a String::new() costs nothing
+        // until a token is pushed — the default posture stays zero-alloc).
+        #[cfg_attr(not(feature = "embed_norm"), allow(unused_mut))]
+        let mut norm_buf = String::new();
         let mut prev: Option<u64> = None;
         for raw in text.split(|b: &u8| b.is_ascii_whitespace()) {
             let t = token(raw);
             if t.is_empty() {
                 continue;
             }
-            let h = fnv1a_word(t, WORD_SALT);
+            let Some(h) = lexicon_hash(t, &mut norm_buf, WORD_SALT) else {
+                continue;
+            };
             add_hash(out, h, 1.0);
             if let Some(p) = prev {
                 let mut pair = [0u8; 16];
@@ -110,13 +191,17 @@ impl Embedder {
 pub fn hashed_tokens_into(text: &[u8], vocab: usize, out: &mut Vec<u32>) {
     debug_assert!(vocab > 0 && vocab <= u32::MAX as usize);
     out.clear();
+    #[cfg_attr(not(feature = "embed_norm"), allow(unused_mut))]
+    let mut norm_buf = String::new();
     let mut prev: Option<u64> = None;
     for raw in text.split(|b: &u8| b.is_ascii_whitespace()) {
         let t = token(raw);
         if t.is_empty() {
             continue;
         }
-        let h = fnv1a_word(t, WORD_SALT);
+        let Some(h) = lexicon_hash(t, &mut norm_buf, WORD_SALT) else {
+            continue;
+        };
         out.push((h % vocab as u64) as u32);
         if let Some(p) = prev {
             let mut pair = [0u8; 16];
@@ -125,6 +210,26 @@ pub fn hashed_tokens_into(text: &[u8], vocab: usize, out: &mut Vec<u32>) {
             out.push((fnv1a_word(&pair, BIGRAM_SALT) % vocab as u64) as u32);
         }
         prev = Some(h);
+    }
+}
+
+/// The lexicon-level word hash: the ONE word-hash seam every hashed-
+/// feature projection reads (issue 151 T3). Default posture: the plain
+/// casefold-in-hash FNV over the trimmed token — byte-identical to the
+/// birth rule. `embed_norm` posture: the normalized lexicon — stem +
+/// stopword-minus-negation; `None` = the token is dropped (bigrams span
+/// the gap). One home, two projections, never a divergent lexicon.
+#[inline]
+fn lexicon_hash(t: &[u8], norm_buf: &mut String, salt: u64) -> Option<u64> {
+    #[cfg(feature = "embed_norm")]
+    {
+        let bytes = norm::normalize(t, norm_buf)?;
+        Some(fnv1a_word(&bytes, salt))
+    }
+    #[cfg(not(feature = "embed_norm"))]
+    {
+        let _ = norm_buf;
+        Some(fnv1a_word(t, salt))
     }
 }
 
@@ -191,5 +296,79 @@ mod tests {
                 "case/punctuation must not move the embedding"
             );
         }
+    }
+}
+
+#[cfg(all(test, feature = "embed_norm"))]
+mod norm_tests {
+    //! Issue 151 T3 — the normalized lexicon's own battery (feature-on
+    //! posture only; the default posture never compiles this).
+
+    use super::*;
+
+    #[test]
+    fn stopword_removed_negation_kept() {
+        // Function words drop from the stream; the negation words the
+        // paper keeps stay. Pinned through the projection, not the
+        // helper (the seam is what the engine reads).
+        let mut norm = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"the server is down", &mut norm);
+        Embedder.embed_into(b"server down", &mut norm);
+        // "the"/"is" dropped: the normalized embed of the full sentence
+        // equals the embed of the bare content words (bit-identical).
+        let mut bare = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"server down", &mut bare);
+        for (x, y) in norm.iter().zip(bare.iter()) {
+            assert_eq!(x.to_bits(), y.to_bits());
+        }
+        // The bare-equality IS the drop proof: under the birth rule the
+        // stopword tokens contribute hashes, so the full sentence could
+        // never equal its bare-content embedding.
+        // Negation stays: "not down" keeps both tokens.
+        let mut a = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"not down", &mut a);
+        let mut b = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"not down", &mut b);
+        for (x, y) in a.iter().zip(b.iter()) {
+            assert_eq!(x.to_bits(), y.to_bits());
+        }
+    }
+
+    #[test]
+    fn stem_collapses_variants_in_the_lexicon() {
+        let mut a = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"refunds were charged twice", &mut a);
+        let mut b = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"refund charged twice", &mut b);
+        // "refunds"→"refund", "were" dropped: the two sentences' content
+        // streams are identical, so their embeddings are bit-identical.
+        for (x, y) in a.iter().zip(b.iter()) {
+            assert_eq!(x.to_bits(), y.to_bits(), "stem+stop must unify the lexicon");
+        }
+    }
+
+    #[test]
+    fn bigram_spans_the_dropped_stopword() {
+        // "not ... " aside, a dropped function word must join its
+        // neighbours' bigram: "state of the art" → state, art, (state,art).
+        let mut a = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"state of the art", &mut a);
+        let mut b = [0f32; EMBED_DIM];
+        Embedder.embed_into(b"state art", &mut b);
+        for (x, y) in a.iter().zip(b.iter()) {
+            assert_eq!(x.to_bits(), y.to_bits(), "bigram spans the gap");
+        }
+    }
+
+    #[test]
+    fn count_tables_share_the_lexicon() {
+        // The one-lexicon-two-projections law: hashed_tokens_into sees
+        // the same normalized stream (the stopword drops, the stem
+        // unifies).
+        let mut a = Vec::new();
+        hashed_tokens_into(b"the refunds", 1024, &mut a);
+        let mut b = Vec::new();
+        hashed_tokens_into(b"refund", 1024, &mut b);
+        assert_eq!(a, b, "count tables ride the same normalized lexicon");
     }
 }

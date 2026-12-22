@@ -180,9 +180,12 @@ echo "[cell] warm-up: the gated model + the first program definition (loud failu
 echo "[cell] warm-up OK"
 
 # ── 4. the harness (release; default features = the modelless floor) ──
-if [ ! -x target/release/harness ] || [ -n "${CYBORG_CELL_FORCE_BUILD:-}" ]; then
-    cargo build --release --bin harness
-fi
+# UNCONDITIONAL: cargo's own freshness check IS the cache — the checkout
+# changes every retry while a surviving target/ pins a stale binary (the
+# existence check ran retry5-7 on retry4's 94b9c140 binary; the
+# identical panic signature across retries was the stale code, not the
+# landed fixes — never gate a rebuild on artifact existence here).
+cargo build --release --bin harness
 
 # ── 5. the box-state provenance line (the Issue-021 law) ──
 mkdir -p "$OUT_ROOT"

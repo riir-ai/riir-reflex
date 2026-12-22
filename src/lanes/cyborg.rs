@@ -379,21 +379,40 @@ impl CyborgLane {
         // ONE subprocess per batch: programs boot once (the module doc's
         // wire law). The engine needs the gated base model on first load —
         // HF_TOKEN passes through when set.
-        // The LANED config: CYBORG_CONFIG with `[chat] max_tokens` raised
-        // to fit the rendered prompts (banking77's 77-option letter list is
-        // ~400+ tokens alone; the shipped 256 refuses the render — the
-        // engine's own `Refused` error names the budget). One deterministic
-        // line rewrite, written at the ENGINE ROOT beside the source config
-        // so every config-relative path (run dir, dataset dir, pile) resolves
-        // IDENTICALLY — only the max_tokens line differs.
+        // The LANED config: CYBORG_CONFIG with TWO [chat] lines raised —
+        // `max_tokens` to fit the rendered prompts (banking77's 77-option
+        // letter list is ~400+ tokens alone; the shipped 256 refuses the
+        // render — the engine's own `Refused` error names the budget) and
+        // `timeout` for the sandbox's once-per-batch program definition
+        // (23,557 programs on 4 workers measured ~30-60 s warm on m3; the
+        // shipped 60 s is the m3-warm budget and an overrun ENDS THE SESSION
+        // — a cold first definition on a fresh rig can exceed it, the
+        // retry4-class instant per-suite error). One deterministic,
+        // SECTION-AWARE rewrite ([chat] only — the config also carries a
+        // [sandbox] timeout = 120.0 that must stay verbatim), written at the
+        // ENGINE ROOT beside the source config so every config-relative path
+        // (run dir, dataset dir, pile) resolves IDENTICALLY — only the two
+        // chat lines differ.
         let config_src = self.root.join(&self.config);
         let config_text = std::fs::read_to_string(&config_src)
             .map_err(|e| format!("cyborg lane: read config {}: {e}", config_src.display()))?;
         let lane_budget = 2048u32;
+        let lane_timeout = 600.0f64;
         let mut config_out = String::with_capacity(config_text.len());
         let mut patched = false;
+        let mut timeout_patched = false;
+        let mut section = String::new();
         for line in config_text.lines() {
-            if line.starts_with("max_tokens") {
+            let trimmed = line.trim();
+            if trimmed.starts_with('[') && trimmed.ends_with(']') {
+                section = trimmed.to_string();
+            }
+            if section == "[chat]" && trimmed.starts_with("timeout") {
+                config_out.push_str(&format!(
+                    "timeout = {lane_timeout} # raised by src/lanes/cyborg.rs (the sandbox defines 23,557 programs once per batch; the shipped 60 s is the m3-warm budget)\n"
+                ));
+                timeout_patched = true;
+            } else if section == "[chat]" && trimmed.starts_with("max_tokens") {
                 config_out.push_str(&format!("max_tokens = {lane_budget} # raised by src/lanes/cyborg.rs (the MC-letter render needs the option list budget)\n"));
                 patched = true;
             } else {
@@ -401,11 +420,13 @@ impl CyborgLane {
                 config_out.push('\n');
             }
         }
-        if !patched {
+        if !patched || !timeout_patched {
             return Err(format!(
-                "cyborg lane: config {} carries no max_tokens line — the lane's \
-                 [chat] budget patch has nothing to rewrite",
-                config_src.display()
+                "cyborg lane: config {} carries no [chat] {} line — the lane's \
+                 budget/timeout patch has nothing to rewrite (found max_tokens={patched} \
+                 timeout={timeout_patched})",
+                config_src.display(),
+                if patched { "timeout" } else { "max_tokens" }
             ));
         }
         let config_rel = Path::new("m3-lane-config.toml");

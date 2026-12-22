@@ -127,6 +127,44 @@ SLEEP="${CYBORG_CELL_FETCH_SLEEP:-3}" SUITES="$CELL_DATASETS" ./scripts/fetch_da
 # ── 3. the committed bring-up posture at the engine root ──
 cp scripts/cyborg/m3-bringup.toml "$ENG/m3-bringup.toml"
 
+# ── 3b. the warm-up: force the gated model download + the first sandbox
+# program definition OUTSIDE the harness, loud, in the retained log tail.
+# The engine's own [chat] timeout governs each batch (an overrun ENDS THE
+# SESSION — the shipped 60 s is the m3-warm budget; a cold first definition
+# on a fresh rig can exceed it, the retry4-class instant per-suite error),
+# and a missing HF_TOKEN fails HERE with the hub's own message instead of
+# as per-suite errors the run-end summary truncates. The warm-up config is
+# the staged posture with the lane's two [chat] raises applied (python,
+# census-checked; [sandbox]'s own timeout stays verbatim).
+python3 - <<'PY'
+import pathlib
+root = pathlib.Path(".raw/cyborg-language-models")
+text = (root / "m3-bringup.toml").read_text()
+out, section, n_mt, n_to = [], "", 0, 0
+for line in text.splitlines():
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        section = s
+    if section == "[chat]" and s.startswith("max_tokens"):
+        out.append("max_tokens = 2048  # raised by the cell warm-up (the lane's own patch)")
+        n_mt += 1
+    elif section == "[chat]" and s.startswith("timeout"):
+        out.append("timeout = 600.0  # raised by the cell warm-up (the lane's own patch)")
+        n_to += 1
+    else:
+        out.append(line)
+assert n_mt == 1 and n_to == 1, f"warmup config census: max_tokens={n_mt} timeout={n_to}"
+(root / "m3-warmup-config.toml").write_text("\n".join(out) + "\n")
+(root / "runs").mkdir(exist_ok=True)
+(root / "runs/cyborg-warmup.toml").write_text(
+    'new_tokens = 4\nseeds = [0]\nprompts = [\n\t"walk on the moon",\n]\n\n[settings.greedy]\ntemperature = 0.0\ntop_k = 0\ntop_p = 1.0\ndry = 0.0\n'
+)
+print(f"[cell] warmup config patched (max_tokens={n_mt}, timeout={n_to})")
+PY
+echo "[cell] warm-up: the gated model + the first program definition (loud failure aborts the cell)"
+(cd "$ENG" && uv run cyborg-clm rollouts m3-warmup-config.toml runs/cyborg-warmup.toml pair-mlp-programs-extras)
+echo "[cell] warm-up OK"
+
 # ── 4. the harness (release; default features = the modelless floor) ──
 if [ ! -x target/release/harness ] || [ -n "${CYBORG_CELL_FORCE_BUILD:-}" ]; then
     cargo build --release --bin harness

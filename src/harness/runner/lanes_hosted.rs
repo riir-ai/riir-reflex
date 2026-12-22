@@ -1153,8 +1153,16 @@ pub(super) fn run_cyborg_lane(
                 .and_then(|c| c.get(qi))
                 .cloned()
                 .unwrap_or_else(|| {
+                    // A question with NO rendered answer (non-choice kinds are
+                    // loud per-question refusals — the lane law) still needs a
+                    // FULL-WIDTH row: the refusal encodes uniform over the
+                    // question's own option domain (score = its bucket count,
+                    // noul = 2 — the one-home `question_option_count`), never
+                    // a 1-element row (hard_metrics asserts gold < len — the
+                    // sst5 panic retry4 measured). The floor keeps the vector
+                    // non-empty for a degenerate 0-width question.
                     (
-                        vec![0.0; q.criteria.as_object().map_or(1, |m| m.len())],
+                        vec![0.0; crate::harness::suites::question_option_count(q).max(1)],
                         None,
                     )
                 });
@@ -1163,8 +1171,9 @@ pub(super) fn run_cyborg_lane(
                 .and_then(|c| c.get(qi))
                 .cloned()
                 .unwrap_or_else(|| {
+                    // The plain row's twin of the refusal-width law above.
                     (
-                        vec![0.0; q.criteria.as_object().map_or(1, |m| m.len())],
+                        vec![0.0; crate::harness::suites::question_option_count(q).max(1)],
                         None,
                     )
                 });

@@ -1,7 +1,7 @@
 # Issue 151: Normalization arms — BM25 floor strength + normalized embedder lever (Racine distill)
 
 **Status:** CLOSED — T1–T4 all terminal (Bench 217: T1 census + the T2 flip; T3/T4: recorded negative, the lever kept behind `embed_norm`)
-**Claimed:** zed-b79829b7@amo, 1797968564, expires 2026-12-24T19:42:44+00:00
+**Lease closed:** zed-b79829b7@amo, 1797968564, expires 2026-12-24T19:42:44+00:00 — T1–T4 landed same session (`2b0cabd` + `07c2c5f`)
 **Routing:** reflex harness/floor lane (`src/bm25_floor.rs`, Research 679 doctrine, Issue 121 instruments) — claimable, no lease held
 **Source:** [riir-infer/.research/069_Racine_Retrieval_Normalization_Design_Debt.md](../.research/069_Racine_Retrieval_Normalization_Design_Debt.md) (arXiv:2612.31336)
 **Date:** 2026-12-23

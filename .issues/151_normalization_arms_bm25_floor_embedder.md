@@ -1,0 +1,26 @@
+# Issue 151: Normalization arms — BM25 floor strength + normalized embedder lever (Racine distill)
+
+**Status:** Open — unclaimed
+**Routing:** reflex harness/floor lane (`src/bm25_floor.rs`, Research 679 doctrine, Issue 121 instruments) — claimable, no lease held
+**Source:** [riir-infer/.research/069_Racine_Retrieval_Normalization_Design_Debt.md](../.research/069_Racine_Retrieval_Normalization_Design_Debt.md) (arXiv:2612.31336)
+**Date:** 2026-12-23
+
+## Problem
+
+Two decision-serving surfaces read text with only casefold + edge-punctuation normalization (`src/embed.rs` `fnv1a_word`, `src/bm25_floor.rs` word rule — deliberately the same rule, "apples-to-apples"). The Racine paper shows (1) stemming/stopword normalization is what makes lexical matching reach 0.98 term-variant recall, and (2) a *weaker-than-standard* BM25 is a known measurement hazard: if our floor is N1-class while the literature's BM25 floor is N3/N5-class, existing `FLOOR-PARITY@n` verdicts and engine-over-floor margins may be measured against a handicapped baseline. The BM25 floor doctrine (Research 679; Issue 121 instruments) demands the floor be honest — this issue makes it stronger, then offers the embedder the same normalization as an opt-in lever.
+
+## Deliverables
+
+- [ ] **T1. Stemmed-floor arm (report-only):** a `--bm25-floor` variant applying stemming (Snowball/Porter2 port — mirror the ndb implementation; no new deps) to the floor's word rule, run over the standing bench cells (Benches 200/204/205 corpus). Report per-suite floor deltas and **which `FLOOR-PARITY@n` verdicts would flip**. No verdict changes by itself — this is an instrument-honesty census.
+- [ ] **T2. Floor re-baseline decision gate:** if the stemmed floor changes any recorded verdict class (PASS↔FLOOR-PARITY@n↔CORPUS-DEFECT), file the re-baseline note naming the flips; the next harness re-run adopts the stronger floor with disclosure. If nothing flips, record that the N1 floor was never load-bearing and stop.
+- [ ] **T3. Normalized embedder lever (opt-in, calibration-gate discipline):** feature-gated variant of the hashed-feature embedder adding stem + stopword-minus-`no`/`not` in the FNV path (casefold already in-hash). Pre-registered paired A/B on the harness suites (LB95, one frozen read, `scripts/bench_preflight.sh` provenance). Prior: the paper keeps `no`/`not` precisely because negation carries signal — expect sst5/emotion to punish aggressive stopword removal; that is the interesting arm.
+- [ ] **T4. Verdict + demote:** the lever promotes to a standing harness lever only if it wins its pre-registered bar on a suite; otherwise it lands as a recorded negative (the mattr_k_poc posture — kept for replication, never default).
+
+## Proof path
+
+T1/T2's flip-census is the falsifier for the floor claim; T3/T4's frozen read is the gate for the lever. Both report-only until a gate passes.
+
+## Caveats
+
+- Do not touch serving postures or published table rows in this issue; the laya/ENC lanes are out of scope (checkpoint tokenizers are frozen by parity law).
+- Reflex is public: this issue describes measurement methodology only.

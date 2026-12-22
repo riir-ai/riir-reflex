@@ -602,6 +602,7 @@ fn null_modelless<const N: usize>(
         // the probes stay census-off (the measurement lane is the main lane)
         route_census: false,
         bm25_floor: false,
+        bm25_floor_stemmed: false,
         suite: &prepared.suite,
         train: &prepared.train,
         state_strs: &prepared.state_strs,

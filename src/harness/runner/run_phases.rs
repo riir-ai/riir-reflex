@@ -789,6 +789,7 @@ fn run_modelless_suite(
         pick_latch: opts.pick_latch,
         route_census: opts.route_census,
         bm25_floor: opts.bm25_floor,
+        bm25_floor_stemmed: opts.bm25_floor_stemmed,
         set_refine: {
             #[cfg(feature = "set_refine")]
             {

@@ -44,11 +44,51 @@
 //! REPORT-ONLY: no exit-code change, no promotion path (A3's kill bar
 //! lives in the issue, not here). Zero new dependencies — reflex keeps
 //! one foreign code-level dep (katgpt-core).
+//!
+//! Issue 151 T1 — the word rule became a parameter ([`WordRule`]):
+//! `Plain` is the standing rule above; `Stemmed` (feature `snowball`,
+//! `--bm25-floor-stemmed`) adds the Porter2 stem after the trim, at BOTH
+//! index build and query time — an index built under one rule must be
+//! queried under the same one (the rule rides the index). The Racine
+//! distill (arXiv:2612.31336): stemming is what lifts lexical matching
+//! to 0.98 term-variant recall; the census (`--bm25-floor-stemmed`)
+//! reads the stemmed floor beside the plain one and names which A2
+//! verdicts would flip. The stemmer is CONSUMED from katgpt-core
+//! (`snowball_english`, the shared Issue-1285 hoist of the ndb-656 and
+//! riir-infer-1360 leaf ports) — never forked here.
 
 use std::collections::HashMap;
 
 use crate::embed::{fnv1a_word, token};
 use crate::harness::suites::{QKind, SuiteCase, SuiteQuestion};
+
+/// The floor's word rule (issue 151 T1). Every term — corpus doc and
+/// query alike — passes the SAME rule; the rule is carried on the index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WordRule {
+    /// The standing rule: trim non-alphanumeric edges + ASCII
+    /// case-fold-in-hash. The Bench-200/205 baseline.
+    Plain,
+    /// Porter2 stem after the trim (feature `snowball`; consumed from
+    /// `katgpt_core::snowball_english`). A token carrying any non-ASCII
+    /// byte passes through under the plain hash (the port's contract is
+    /// lowercase ASCII; the consumer guarantees it per-token instead of
+    /// assuming the corpus is clean).
+    #[cfg(feature = "snowball")]
+    Stemmed,
+}
+
+impl WordRule {
+    /// The rule's spelling for disclosure rows (self-describing).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Plain => "plain",
+            #[cfg(feature = "snowball")]
+            Self::Stemmed => "stemmed (porter2)",
+        }
+    }
+}
 
 /// BM25 `k1` (pinned; disclosed in every row).
 pub const BM25_K1: f32 = 1.2;
@@ -61,22 +101,55 @@ pub const BM25_TOP_K: usize = 10;
 /// shared vocabulary that does not exist).
 const TERM_SALT: u64 = 0xb25_0000_0000_0001;
 
-/// Whitespace tokens of `text`, normalized by the engine's word rule and
-/// hashed to u64 term ids. Zero-alloc beyond the output vec.
-fn terms_into(text: &str, out: &mut Vec<u64>) {
+/// Whitespace tokens of `text`, normalized by the given word rule and
+/// hashed to u64 term ids. Zero-alloc on the Plain rule (the stemmed
+/// rule's scratch is a `String::new()` inside — it never allocates until
+/// a token is pushed, and `stem()` allocates its return; the floor lane
+/// is report-only, the hot path is untouched).
+#[cfg_attr(not(feature = "snowball"), allow(unused_variables))]
+fn terms_into(text: &str, rule: WordRule, out: &mut Vec<u64>) {
     out.clear();
+    #[cfg(feature = "snowball")]
+    let mut stem_buf = String::new();
     for raw in text.split(|c: char| c.is_ascii_whitespace()) {
         let t = token(raw.as_bytes());
         if t.is_empty() {
             continue;
         }
-        out.push(fnv1a_word(t, TERM_SALT));
+        match rule {
+            WordRule::Plain => out.push(fnv1a_word(t, TERM_SALT)),
+            #[cfg(feature = "snowball")]
+            WordRule::Stemmed => {
+                // Lowercase ASCII copy for the stemmer (the port's
+                // contract). A non-ASCII byte routes the token to the
+                // plain hash — byte-identical to the Plain rule's term
+                // id for that token, so the two rules' term spaces stay
+                // comparable on everything the stemmer never touches.
+                stem_buf.clear();
+                let mut ascii = true;
+                for &b in t {
+                    if b >= 128 {
+                        ascii = false;
+                        break;
+                    }
+                    stem_buf.push(if b.is_ascii_uppercase() { b + 32 } else { b } as char);
+                }
+                if ascii {
+                    let stem = katgpt_core::snowball_english::stem(&stem_buf);
+                    out.push(fnv1a_word(stem.as_bytes(), TERM_SALT));
+                } else {
+                    out.push(fnv1a_word(t, TERM_SALT));
+                }
+            }
+        }
     }
 }
 
 /// The BM25 index over one suite's corpus pool (the same registry pool the
 /// engine sees — [`crate::harness::suites::TrainDoc`] label/text pairs).
 pub struct Bm25Index {
+    /// The word rule this index (and every query against it) runs under.
+    rule: WordRule,
     /// term id → postings (doc index, in-doc term frequency).
     postings: HashMap<u64, Vec<(u32, u32)>>,
     /// Per-doc token count (the BM25 length norm).
@@ -89,10 +162,15 @@ pub struct Bm25Index {
 }
 
 impl Bm25Index {
-    /// Build over the corpus pool. `label_names` must contain every label
-    /// string the docs carry (a doc label not in the universe is SKIPPED
-    /// with a count — never silently dropped into a wrong bucket).
-    pub fn build(docs: &[crate::harness::suites::TrainDoc], label_names: &[String]) -> Self {
+    /// Build over the corpus pool under `rule`. `label_names` must contain
+    /// every label string the docs carry (a doc label not in the universe
+    /// is SKIPPED with a count — never silently dropped into a wrong
+    /// bucket).
+    pub fn build(
+        docs: &[crate::harness::suites::TrainDoc],
+        label_names: &[String],
+        rule: WordRule,
+    ) -> Self {
         let label_idx: HashMap<&str, u32> = label_names
             .iter()
             .enumerate()
@@ -108,7 +186,7 @@ impl Bm25Index {
                 skipped += 1;
                 continue;
             };
-            terms_into(&doc.text, &mut terms);
+            terms_into(&doc.text, rule, &mut terms);
             let di = doc_lens.len() as u32;
             doc_lens.push(terms.len() as f32);
             labels.push(li);
@@ -131,6 +209,7 @@ impl Bm25Index {
             doc_lens.iter().sum::<f32>() / n as f32
         };
         Self {
+            rule,
             postings,
             doc_lens,
             avgdl,
@@ -147,7 +226,7 @@ impl Bm25Index {
             return Vec::new();
         }
         let mut q_terms = Vec::new();
-        terms_into(query, &mut q_terms);
+        terms_into(query, self.rule, &mut q_terms);
         // Unique query terms (repeated query words count once — the
         // standard BM25 query form; the paper's own scorer does the same).
         q_terms.sort_unstable();
@@ -612,7 +691,7 @@ mod tests {
     #[test]
     fn votes_the_matching_label_above_the_other() {
         let labels = vec!["billing".to_string(), "login".to_string()];
-        let idx = Bm25Index::build(&docs(), &labels);
+        let idx = Bm25Index::build(&docs(), &labels, WordRule::Plain);
         let votes = idx.vote("duplicate charge on my card refund", BM25_TOP_K);
         assert_eq!(votes.first().map(|(li, _)| li), Some(&0));
         let votes2 = idx.vote("password reset email never arrived", BM25_TOP_K);
@@ -622,7 +701,7 @@ mod tests {
     #[test]
     fn pick_maps_choice_keys_and_keeps_first_index_ties() {
         let labels = vec!["billing".to_string(), "login".to_string()];
-        let idx = Bm25Index::build(&docs(), &labels);
+        let idx = Bm25Index::build(&docs(), &labels, WordRule::Plain);
         let pick = idx.pick("duplicate charge refund", &["login", "billing"]);
         assert_eq!(pick, 1);
         // Zero-hit query → the disclosed 0 pick (never a hidden abstain).
@@ -632,7 +711,7 @@ mod tests {
     #[test]
     fn empty_index_is_a_clean_zero() {
         let labels = vec!["a".to_string()];
-        let idx = Bm25Index::build(&[], &labels);
+        let idx = Bm25Index::build(&[], &labels, WordRule::Plain);
         assert!(idx.search("anything", 5).is_empty());
         assert_eq!(idx.pick("anything", &["a"]), 0);
     }
@@ -640,8 +719,8 @@ mod tests {
     #[test]
     fn determinism_same_query_same_vote() {
         let labels = vec!["billing".to_string(), "login".to_string()];
-        let a = Bm25Index::build(&docs(), &labels);
-        let b = Bm25Index::build(&docs(), &labels);
+        let a = Bm25Index::build(&docs(), &labels, WordRule::Plain);
+        let b = Bm25Index::build(&docs(), &labels, WordRule::Plain);
         assert_eq!(a.vote("card refund", 10), b.vote("card refund", 10));
     }
 
@@ -981,6 +1060,105 @@ mod tests {
         assert_eq!(
             (PARITY_MAX_N, PARITY_ALPHA, PARITY_MAX_DEFICIT_PP),
             (400, 0.05, 2.0)
+        );
+    }
+
+    // ── Issue 151 T1 — the stemmed word rule (feature `snowball`) ────
+
+    #[cfg(feature = "snowball")]
+    #[test]
+    fn stemmed_rule_collapses_morphological_variants_plain_keeps_them() {
+        // The Racine premise, pinned at the term-id level: inflected
+        // forms share one stemmed term id, and the plain rule keeps them
+        // distinct (the two rules genuinely differ).
+        let variants = ["refund", "refunds", "refunded"];
+        let plain: Vec<u64> = variants
+            .iter()
+            .map(|w| {
+                let mut out = Vec::new();
+                terms_into(w, WordRule::Plain, &mut out);
+                out[0]
+            })
+            .collect();
+        let stemmed: Vec<u64> = variants
+            .iter()
+            .map(|w| {
+                let mut out = Vec::new();
+                terms_into(w, WordRule::Stemmed, &mut out);
+                out[0]
+            })
+            .collect();
+        assert_ne!(plain[0], plain[1], "plain: refund and refunds must differ");
+        assert_ne!(plain[0], plain[2]);
+        assert_eq!(stemmed[0], stemmed[1], "stemmed: refund ≡ refunds");
+        assert_eq!(stemmed[0], stemmed[2], "stemmed: refund ≡ refunded");
+    }
+
+    #[cfg(feature = "snowball")]
+    #[test]
+    fn stemmed_index_answers_and_is_deterministic() {
+        // An index built under Stemmed is queried under Stemmed (the rule
+        // rides the index) and the vote is deterministic across calls.
+        let labels = vec!["billing".to_string(), "login".to_string()];
+        let idx = Bm25Index::build(&docs(), &labels, WordRule::Stemmed);
+        assert_eq!(idx.rule, WordRule::Stemmed);
+        let v1 = idx.vote("refunds charged twice on cards", BM25_TOP_K);
+        let v2 = idx.vote("refunds charged twice on cards", BM25_TOP_K);
+        assert_eq!(v1, v2, "same query, same rule, same vote");
+        assert_eq!(v1.first().map(|(li, _)| li), Some(&0));
+        // A query under the index's rule reaches the stemmed terms: the
+        // inflected form "refunded" lands where "refunds" did.
+        let v3 = idx.vote("refunded cards", BM25_TOP_K);
+        assert_eq!(v3.first().map(|(li, _)| li), Some(&0));
+    }
+
+    #[cfg(feature = "snowball")]
+    #[test]
+    fn stemmed_rule_non_ascii_token_matches_plain_rule() {
+        // The non-ASCII passthrough routes to the plain hash — the two
+        // rules share term ids for everything the stemmer never sees.
+        let mut a = Vec::new();
+        terms_into("café", WordRule::Plain, &mut a);
+        let mut b = Vec::new();
+        terms_into("café", WordRule::Stemmed, &mut b);
+        assert_eq!(a[0], b[0], "non-ASCII token: stemmed ≡ plain term id");
+    }
+
+    #[cfg(feature = "snowball")]
+    #[test]
+    fn stemmed_floor_rows_shape_matches_plain() {
+        // Same suite shape, same row count: the rule changes the term
+        // space, never the lane's contract. The rule's SEMANTIC difference
+        // is pinned at the vote level on the inflected variant alone
+        // ("refunded monthly" — unseen under Plain, the refund stem under
+        // Stemmed); the full-query pick deliberately carries no claim
+        // (question_query appends EVERY option's description, so the pick
+        // depends on the whole case text by design — the census measures
+        // term-variant recall, not a single pick).
+        let labels = vec!["billing".to_string(), "login".to_string()];
+        let plain = Bm25Index::build(&docs(), &labels, WordRule::Plain);
+        let stemmed = Bm25Index::build(&docs(), &labels, WordRule::Stemmed);
+        let cases = one_case(
+            vec![q(
+                "topic",
+                QKind::Choice,
+                json!({"billing": "refund", "login": "password"}),
+            )],
+            vec![g(0)],
+        );
+        let plain_rows = floor_rows(&plain, &cases, &labels);
+        let stemmed_rows = floor_rows(&stemmed, &cases, &labels);
+        assert_eq!(plain_rows.len(), stemmed_rows.len());
+        assert_eq!(plain_rows.len(), 1);
+        assert_eq!(plain_rows[0].1.len(), 2);
+        assert_eq!(stemmed_rows[0].1.len(), 2);
+        assert!(
+            plain.vote("refunded monthly", BM25_TOP_K).is_empty(),
+            "plain: the inflected query shares no term with the docs"
+        );
+        assert!(
+            !stemmed.vote("refunded monthly", BM25_TOP_K).is_empty(),
+            "stemmed: the shared refund stem votes"
         );
     }
 }

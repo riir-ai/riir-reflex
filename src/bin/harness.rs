@@ -675,6 +675,24 @@ fn harness_main() {
                 // from the engine's and the floor's forced rows.
                 opts.bm25_floor = true;
             }
+            "--bm25-floor-stemmed" => {
+                // Issue 151 T1: the stemmed-floor census arm — the same
+                // floor lane under the Porter2 word rule, beside the plain
+                // row; implies the floor pass (the flip census compares
+                // the two A2 verdict labels). Feature-gated: a build
+                // without `snowball` refuses the flag loud, never a
+                // silently bare floor row.
+                #[cfg(not(feature = "snowball"))]
+                die(
+                    "--bm25-floor-stemmed set but this build compiles without the snowball \
+                     feature — rebuild with --features snowball or drop the flag",
+                );
+                #[cfg(feature = "snowball")]
+                {
+                    opts.bm25_floor = true;
+                    opts.bm25_floor_stemmed = true;
+                }
+            }
             "--drafter-fix" => {
                 i += 1;
                 let mode = args

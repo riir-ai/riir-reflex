@@ -36,8 +36,8 @@ use super::ModellessInput;
 #[cfg(feature = "nb_ridge")]
 use super::ridge_lane::RidgeSelection;
 use crate::bm25_floor::{
-    BM25_B, BM25_K1, BM25_TOP_K, Bm25Index, FloorParity, floor_contract_violation, floor_parity,
-    floor_rows, question_options, question_query,
+    BM25_B, BM25_K1, BM25_TOP_K, Bm25Index, FloorParity, WordRule, floor_contract_violation,
+    floor_parity, floor_rows, question_options, question_query,
 };
 
 /// One suite's floor row + (when the selection levers ran) the A-pre
@@ -79,6 +79,39 @@ pub struct Bm25FloorReport {
     /// UNMEASURED, never folded into a pass).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub redundancy: Option<RedundancyRead>,
+    /// Issue 151 T1 — the stemmed-floor census arm (`--bm25-floor-stemmed`,
+    /// feature `snowball`): the SAME floor lane under the Porter2 word
+    /// rule, beside the plain row. None = not armed (or the suite is n/a
+    /// and the arm was not on — the n/a case is carried inside the arm
+    /// itself when it ran). Report-only; the flip census reads the two
+    /// A2 verdict labels against each other. Additive wire
+    /// (skip-when-None).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stemmed: Option<StemmedFloorArm>,
+}
+
+/// The stemmed floor's arm over one suite (issue 151 T1): the same row
+/// shape as the plain floor, under [`WordRule::Stemmed`].
+#[derive(Debug, Clone, Serialize)]
+pub struct StemmedFloorArm {
+    /// The rule spelling (self-describing row: "stemmed (porter2)").
+    pub word_rule: &'static str,
+    /// Forced accuracy of the stemmed floor over the suite's questions.
+    pub accuracy: f64,
+    /// Questions scored.
+    pub n_questions: usize,
+    /// Questions whose stemmed top-k vote was empty (picked 0).
+    pub empty_votes: usize,
+    /// Docs indexed (same pool as the plain arm).
+    pub n_docs: usize,
+    /// Typed non-applicability (the plain arm's contract holds for this
+    /// arm too — same questions); present = no rows computed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_applicable: Option<String>,
+    /// The A2 verdict of the stemmed floor vs the engine's rows — the
+    /// census read that T2 adjudicates against the recorded verdicts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parity: Option<FloorParity>,
 }
 
 /// The A-pre redundancy cell for one suite: the floor vs the standalone
@@ -141,8 +174,17 @@ fn bm25_floor_pass_inner(
     // choice keys ARE the label universe); typed_decisions and
     // massive_intent_en (20-option subsets of a 59-label universe) are
     // typed n/a — a disclosed gap in the floor's coverage, never a pass.
-    if let Some(reason) = floor_contract_violation(&inp.suite.cases, inp.labels) {
+    let contract = floor_contract_violation(&inp.suite.cases, inp.labels);
+    if let Some(reason) = &contract {
         eprintln!("    bm25-floor: n/a — {reason}");
+    }
+    // Issue 151 T1 — the stemmed-floor census arm reads the SAME contract
+    // verdict (a property of the suite's questions, identical for both
+    // rules), so it is resolved once here and handed to the arm; the
+    // plain row's copy is taken after the arm consumed the original.
+    let contract = floor_contract_violation(&inp.suite.cases, inp.labels);
+    let stemmed = stemmed_arm(inp, engine_rows, contract.clone())?;
+    if let Some(reason) = contract {
         return Ok(Bm25FloorReport {
             accuracy: 0.0,
             n_questions: 0,
@@ -154,9 +196,10 @@ fn bm25_floor_pass_inner(
             redundancy: redundancy_read(nb_selection, ridge_selection),
             not_applicable: Some(reason),
             parity: None,
+            stemmed,
         });
     }
-    let index = Bm25Index::build(inp.train, inp.labels);
+    let index = Bm25Index::build(inp.train, inp.labels, WordRule::Plain);
     let rows = floor_rows(&index, &inp.suite.cases, inp.labels);
     let hard = crate::harness::metrics::hard_metrics(&rows);
     let mut empty_votes = 0usize;
@@ -178,6 +221,7 @@ fn bm25_floor_pass_inner(
     // A mis-joined read refuses the pass loud (the whole floor row fails)
     // rather than print a verdict over misaligned questions.
     let parity = floor_parity(engine_rows, &rows)?;
+    let stemmed = stemmed_arm(inp, engine_rows, None)?;
     Ok(Bm25FloorReport {
         accuracy: hard.accuracy,
         n_questions: rows.len(),
@@ -189,7 +233,79 @@ fn bm25_floor_pass_inner(
         redundancy,
         not_applicable: None,
         parity: Some(parity),
+        stemmed,
     })
+}
+
+/// The stemmed-floor census arm (issue 151 T1, feature `snowball`):
+/// the SAME floor lane under [`WordRule::Stemmed`] — its own index, its
+/// own rows, its own parity join against the engine's rows. `n_a_reason`
+/// carries the plain arm's contract verdict (the contract is a property
+/// of the suite's questions, identical for both rules). Without the
+/// feature, an armed flag refuses LOUD — the harness CLI refuses the
+/// flag at parse, so this is the lib-caller safety net, never a silent
+/// bare floor row.
+#[cfg_attr(not(feature = "snowball"), allow(unused_variables))]
+fn stemmed_arm(
+    inp: &ModellessInput<'_>,
+    engine_rows: &[(usize, Vec<f64>)],
+    contract: Option<String>,
+) -> Result<Option<StemmedFloorArm>, String> {
+    #[cfg(feature = "snowball")]
+    {
+        if !inp.bm25_floor_stemmed {
+            return Ok(None);
+        }
+        if let Some(reason) = contract {
+            return Ok(Some(StemmedFloorArm {
+                word_rule: WordRule::Stemmed.as_str(),
+                accuracy: 0.0,
+                n_questions: 0,
+                empty_votes: 0,
+                n_docs: 0,
+                not_applicable: Some(reason),
+                parity: None,
+            }));
+        }
+        let index = Bm25Index::build(inp.train, inp.labels, WordRule::Stemmed);
+        let rows = floor_rows(&index, &inp.suite.cases, inp.labels);
+        let hard = crate::harness::metrics::hard_metrics(&rows);
+        let mut empty_votes = 0usize;
+        for case in &inp.suite.cases {
+            for q in &case.questions {
+                let Some(options) = question_options(q, inp.labels) else {
+                    continue;
+                };
+                if options.is_empty() {
+                    continue;
+                }
+                if index.vote_is_empty(&question_query(case, q), BM25_TOP_K) {
+                    empty_votes += 1;
+                }
+            }
+        }
+        let parity = floor_parity(engine_rows, &rows)?;
+        Ok(Some(StemmedFloorArm {
+            word_rule: WordRule::Stemmed.as_str(),
+            accuracy: hard.accuracy,
+            n_questions: rows.len(),
+            empty_votes,
+            n_docs: index.n_docs(),
+            not_applicable: None,
+            parity: Some(parity),
+        }))
+    }
+    #[cfg(not(feature = "snowball"))]
+    {
+        if inp.bm25_floor_stemmed {
+            return Err(
+                "stemmed floor arm armed but this build compiles without the snowball feature"
+                    .to_string(),
+            );
+        }
+        let _ = contract;
+        Ok(None)
+    }
 }
 
 fn redundancy_read(

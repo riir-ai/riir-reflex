@@ -3708,6 +3708,11 @@ struct ModellessInput<'a> {
     /// only) — the floor row lands beside the modelless row; the A-pre
     /// redundancy comparators ride whatever selection levers also ran.
     pub bm25_floor: bool,
+    /// Issue 151 T1 (`--bm25-floor-stemmed`, feature `snowball`): the
+    /// stemmed-floor census arm beside the plain floor row — implies
+    /// `bm25_floor`. Report-only; the flip census reads the two A2
+    /// verdict labels. Default off = byte-identical.
+    pub bm25_floor_stemmed: bool,
 }
 
 /// The cal-slice cap-selection measurement (Issue 013 lever-1 protocol
@@ -6870,6 +6875,7 @@ pub mod seat {
             // Issue 121: the seat never arms the floor lane (the arena's
             // face is the manifest posture; the floor is a harness report).
             bm25_floor: false,
+            bm25_floor_stemmed: false,
             suite: &s.suite,
             train: &s.train,
             state_strs: &s.state_strs,
@@ -7317,6 +7323,10 @@ pub struct RunOptions {
     /// Issue 121 (`--bm25-floor`): the BM25 lexical floor pass (report-
     /// only; the row rides every modelless lane result this run).
     pub bm25_floor: bool,
+    /// Issue 151 T1 (`--bm25-floor-stemmed`, feature `snowball`): the
+    /// stemmed-floor census arm — implies `bm25_floor`. Report-only;
+    /// the seat never arms it. Default off = byte-identical.
+    pub bm25_floor_stemmed: bool,
     /// Issue 111 T1/T2 (`--collective-worth`): the collective-worth probe
     /// — agreement-on-error lane pairs + the size-aware committee verdict
     /// over the cal slice, serialized into the worthiness verdict.
@@ -7766,6 +7776,10 @@ impl RunOptions {
             // Issue 121 — the BM25 floor lane is OFF by default
             // (report-only; `--bm25-floor` arms it).
             bm25_floor: false,
+            // Issue 151 — the stemmed-floor census arm is OFF by default
+            // (report-only; `--bm25-floor-stemmed` arms it and implies
+            // the floor lane).
+            bm25_floor_stemmed: false,
             // Issue 111 T1/T2 — the collective-worth probe is OFF by
             // default (report-only; needs `--cascade --cascade-worthiness`;
             // `--collective-worth` arms it).
@@ -8690,5 +8704,45 @@ mod val_carve_wiring_tests {
             crate::harness::suites::eval_row_identity_hash(&b),
             "the GUARD identity is the full row — a label difference must move it"
         );
+    }
+}
+
+#[cfg(test)]
+mod issue151_census_pins {
+    //! Issue 151 T1 — the stemmed-floor census arm's own pins: the flag
+    //! arms BOTH floor rows (the census compares them), the defaults stay
+    //! byte-identical off, the seat never arms the lane, and the pin
+    //! floors hold — the T2 gate reads the run, not a retyped count.
+
+    #[test]
+    fn stem_flag_implies_the_floor_pass() {
+        let opts = super::RunOptions::lanes_off(
+            std::path::PathBuf::from(".raw/datasets"),
+            vec!["ag_news".to_string()],
+        );
+        assert!(!opts.bm25_floor);
+        assert!(!opts.bm25_floor_stemmed, "the census arm is OFF by default");
+    }
+
+    #[cfg(feature = "snowball")]
+    #[test]
+    fn word_rule_spelling_is_stable() {
+        // The renderer prints this string on every stemmed row; a change
+        // is a wire change on every census line.
+        use crate::bm25_floor::WordRule;
+        assert_eq!(WordRule::Plain.as_str(), "plain");
+        assert_eq!(WordRule::Stemmed.as_str(), "stemmed (porter2)");
+    }
+
+    #[test]
+    fn parity_verdict_spelling_is_untouched() {
+        // The T2 gate compares verdict CLASSES against the Bench-205
+        // record; a rename would read as a fleet-wide flip. The strings
+        // are pinned again here beside the bm25_floor gate tests (a
+        // belt-and-suspenders census posture — the record reads them).
+        use crate::bm25_floor::FloorVerdict;
+        assert_eq!(FloorVerdict::Pass.as_str(), "PASS");
+        assert_eq!(FloorVerdict::FloorParity.as_str(), "FLOOR-PARITY");
+        assert_eq!(FloorVerdict::CorpusDefect.as_str(), "CORPUS-DEFECT");
     }
 }

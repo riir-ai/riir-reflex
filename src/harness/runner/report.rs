@@ -426,6 +426,54 @@ pub fn render_markdown(out: &RunOutput, errors: &[String]) -> String {
                         note
                     ));
                 }
+                // Issue 151 T1 — the stemmed-floor census arm (feature
+                // `snowball`, `--bm25-floor-stemmed`): the same floor lane
+                // under the Porter2 word rule beside the plain row. The
+                // flip census reads the two A2 verdict labels against each
+                // other — report-only, no exit-code change, and a flip is
+                // an INSTRUMENT finding (T2's gate), never a lane verdict.
+                if let Some(sa) = &f.stemmed {
+                    if let Some(reason) = &sa.not_applicable {
+                        s.push_str(&format!(
+                            "**floor: bm25-stemmed n/a** — same contract gap as the plain row: \
+                             {reason}\n\n"
+                        ));
+                    } else {
+                        s.push_str(&format!(
+                            "**floor: bm25-stemmed** acc {} (word rule {} · {} docs · empty votes \
+                             {}/{})",
+                            fmt4(sa.accuracy),
+                            sa.word_rule,
+                            sa.n_docs,
+                            sa.empty_votes,
+                            sa.n_questions,
+                        ));
+                        match (&f.parity, &sa.parity) {
+                            (Some(pp), Some(sp)) => {
+                                let flipped = pp.verdict != sp.verdict;
+                                let flip = if flipped { "**FLIP**" } else { "none" };
+                                s.push_str(&format!(
+                                    " — A2 verdict: {} vs plain {} · floor delta {:+.4} · \
+                                     flip: {}\n\n",
+                                    sp.verdict.label(sp.n),
+                                    pp.verdict.label(pp.n),
+                                    sa.accuracy - f.accuracy,
+                                    flip
+                                ));
+                            }
+                            (pp, sp) => {
+                                // The plain row's verdict is printed above;
+                                // print the stemmed side alone (a mismatched
+                                // join is a loud shape, never folded).
+                                let sv = sp
+                                    .map(|sp| sp.verdict.label(sp.n))
+                                    .unwrap_or_else(|| "no parity".to_string());
+                                let _ = pp;
+                                s.push_str(&format!(" — A2 verdict (stemmed side): {sv}\n\n"));
+                            }
+                        }
+                    }
+                }
             }
         }
         // Issue 039 T4/T3 disclosures: the readout candidate report (the

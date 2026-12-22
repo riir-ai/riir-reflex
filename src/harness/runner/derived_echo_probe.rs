@@ -163,6 +163,7 @@ fn echo_probe_suite<const N: usize>(
         pick_latch: None,
         route_census: false,
         bm25_floor: false,
+        bm25_floor_stemmed: false,
         suite: &prepared.suite,
         train: &prepared.train,
         state_strs: &prepared.state_strs,

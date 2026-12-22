@@ -24,7 +24,10 @@ if ! curl -s --max-time 2 -o /dev/null http://127.0.0.1:8792/ 2>/dev/null; then
 fi
 curl -s --max-time 2 -o /dev/null http://127.0.0.1:8792/ || { echo "forwarder down — refuse"; exit 2; }
 
-cargo build --release --bin harness
+# ⚠ build with the bench-124 posture (laya feature TRUE — the corpus-optional
+# machinery suites when2call/bfcl are LLM-lane-only and SKIP without it; a
+# default-features build silently skips them as absences):
+cargo build --release --features laya-riir --bin harness
 
 export CLEF_MODEL=clef-2
 export CLEF_ACCOUNT_ID=7e11517c4dd4f6e9cede7da9b60d66eb

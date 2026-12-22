@@ -1,0 +1,25 @@
+harness: datasets .raw/datasets · suites ["when2call", "bfcl", "api_bank"]
+═══ suite when2call ═══
+═══ suite bfcl ═══
+    bfcl (corpus-optional): no train pool — LLM lanes only; the modelless lane and the corpus-consuming probes have no corpus
+    3029 cases / 3029 questions · 1522 domains
+    modelless: SKIPPED — corpus-optional (issue 114 T3: no lawful train pool exists for the modelless lane; only the LLM lanes answer)
+    laya[english]: running…
+  [laya english] gpu pre-ramp: 1 unmeasured warmup case (bfcl:0)
+    laya[english]: acc 0.5612 · ece(maxp) 0.1595 · p50 27.0 ms · 75.6 s
+═══ suite api_bank ═══
+    api_bank (corpus-optional): no train pool — LLM lanes only; the modelless lane and the corpus-consuming probes have no corpus
+    444 cases / 444 questions · 50 domains
+    modelless: SKIPPED — corpus-optional (issue 114 T3: no lawful train pool exists for the modelless lane; only the LLM lanes answer)
+    laya[english]: running…
+  [laya english] gpu pre-ramp: 1 unmeasured warmup case (api_bank:0)
+    laya[english]: acc 0.6081 · ece(maxp) 0.1319 · p50 22.0 ms · 13 s
+harness: wrote .benchmarks/i138_t7_stack_cells_amo/groupB2/results.json
+harness: wrote .benchmarks/i138_t7_stack_cells_amo/groupB2/TABLES.md
+harness: wrote .benchmarks/i138_t7_stack_cells_amo/groupB2/items/bfcl.jsonl (1 lane(s), 3029 item line(s))
+harness: wrote .benchmarks/i138_t7_stack_cells_amo/groupB2/items/api_bank.jsonl (1 lane(s), 444 item line(s))
+harness: --dump-items total: 3473 item line(s)
+harness: 1 absence(s)/error(s):
+  - when2call: no test-*.json files under .raw/datasets/when2call
+harness: PASSED WITH ABSENCES — 2 suite(s), 1 absence(s) listed above and in TABLES.md
+- mid-run load watch (sprint!136): samples=2 unread=0 window=90.9s cadence=30s min=7.63 load_mid_run_max=9.72 mean=8.68 max@30s — ⛔ load_mid_run_max=9.72 exceeds 6 — the window did NOT hold; out-of-spec beside the launch gate (sprint!020 round-3 precedent)

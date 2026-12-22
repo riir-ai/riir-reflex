@@ -116,7 +116,13 @@ fi
 # is idempotent (existing pages skip by row count) — always run it, never
 # gate on the dir's existence (a partial prior fetch must still complete).
 CELL_DATASETS="typed_decisions,ag_news,emotion,sst5,prompt_injections,xnli_en,massive_intent_en,banking77"
-SUITES="$CELL_DATASETS" ./scripts/fetch_datasets.sh
+# SLEEP 3 s/page: the datasets-server 429s around ~130 rapid UNAUTHENTICATED
+# requests and this fetch script carries no HF_TOKEN (plain curl) — the first
+# rig attempt tripped the wall mid-run (retry2, 2026-12-22 00:08Z: 44 files
+# landed, 14 requests 429'd). 3 s spacing + the script's own per-page 5 s
+# backoff stays under it; the fetch is resumable, so the rerun completes
+# exactly the pages the 429 wall ate.
+SLEEP="${CYBORG_CELL_FETCH_SLEEP:-3}" SUITES="$CELL_DATASETS" ./scripts/fetch_datasets.sh
 
 # ── 3. the committed bring-up posture at the engine root ──
 cp scripts/cyborg/m3-bringup.toml "$ENG/m3-bringup.toml"

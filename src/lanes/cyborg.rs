@@ -136,6 +136,15 @@ type BatchAnswers = Vec<Vec<(Vec<f64>, Option<usize>)>>;
 struct RenderedCase {
     /// The case's index in the CAPTED case slice (the projections' index).
     case_i: usize,
+    /// The question's index WITHIN its case — the projection slot. The
+    /// answers vec is QUESTION-INDEXED (full width per case, placeholders
+    /// at every non-rendered question), never position-packed: a mixed
+    /// case (typed_decisions renders choice only) pushed positionally
+    /// would misalign every answer after the first non-choice question and
+    /// read a neighbour's answer as this question's (retry6 measured the
+    /// panic class; the misalignment is a WRONG-ANSWER bug even where it
+    /// does not panic).
+    q_i: usize,
     /// The prompt text sent to the engine.
     prompt: String,
     /// Option keys in criteria insertion order (the parse contract).
@@ -193,6 +202,7 @@ fn render_prompt(case: &SuiteCase, q_i: usize) -> Result<RenderedCase, String> {
     prompt.push_str("Respond with the letter of the best option only.");
     Ok(RenderedCase {
         case_i: 0, // patched by the caller (it knows the slice index)
+        q_i: 0,    // patched beside it
         prompt,
         keys,
     })
@@ -338,6 +348,7 @@ impl CyborgLane {
                             format!("cyborg render (case {}, q {}): {e}", case.id, q.qid)
                         })?;
                         r.case_i = ci;
+                        r.q_i = qi;
                         rendered.push(r);
                     }
                     _ => refusals += 1,
@@ -536,8 +547,28 @@ impl CyborgLane {
         }
         let mut agreement = 0usize;
         let mut parse_refusals = 0usize;
-        let mut out = vec![Vec::new(); cases.len()];
-        let mut plain_out = vec![Vec::new(); cases.len()];
+        // QUESTION-INDEXED answers: every case carries exactly one entry
+        // per question at ITS OWN width (the non-choice refusal row = the
+        // one-home question_option_count, floored at 1), and a rendered
+        // answer OVERWRITES its own slot. Never position-packed — a mixed
+        // case packed positionally reads a neighbour's answer at every
+        // question after the first non-choice one (wrong answers, and the
+        // retry6 panic class when a short tail falls through).
+        let mut out: Vec<Vec<(Vec<f64>, Option<usize>)>> = cases
+            .iter()
+            .map(|c| {
+                c.questions
+                    .iter()
+                    .map(|q| {
+                        (
+                            vec![0.0; crate::harness::suites::question_option_count(q).max(1)],
+                            None,
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut plain_out = out.clone();
         for (i, r) in rendered.iter().enumerate() {
             let replaced_pick = parse_answer(&replaced_texts[i], &r.keys);
             let plain_pick = parse_answer(&plain_texts[i], &r.keys);
@@ -552,12 +583,12 @@ impl CyborgLane {
             if let Some(idx) = replaced_pick {
                 probs[idx] = 1.0;
             }
-            out[r.case_i].push((probs, replaced_pick));
+            out[r.case_i][r.q_i] = (probs, replaced_pick);
             let mut plain_probs = vec![0.0; n];
             if let Some(idx) = plain_pick {
                 plain_probs[idx] = 1.0;
             }
-            plain_out[r.case_i].push((plain_probs, plain_pick));
+            plain_out[r.case_i][r.q_i] = (plain_probs, plain_pick);
         }
         Ok((out, plain_out, wall, refusals + parse_refusals, agreement))
     }
@@ -630,6 +661,55 @@ mod tests {
         assert_eq!(spreadsheet_letter(25), "Z");
         assert_eq!(spreadsheet_letter(26), "AA");
         assert_eq!(spreadsheet_letter(76), "BY");
+    }
+
+    /// The retry6 panic class, pinned on the REAL dataset pages (skip-loud
+    /// without them): every built typed_decisions question's gold idx sits
+    /// INSIDE its own option width — the precondition the misaligned
+    /// position-packed answers violated (a noul question's gold 1 read a
+    /// slot that could be short). The lane's answers are question-indexed
+    /// at `question_option_count` widths by construction now; this test
+    /// pins the widths the builder's Issue-125 guard promises, so a
+    /// dataset drift or a width-helper regression reds HERE, not on a rig
+    /// 60 minutes into a cell.
+    #[test]
+    fn typed_decisions_rows_keep_gold_inside_the_option_width() {
+        let root = std::path::Path::new(".raw/datasets/typed_decisions");
+        let Ok(entries) = std::fs::read_dir(root) else {
+            eprintln!("skip: no typed_decisions pages at {}", root.display());
+            return;
+        };
+        let mut pages = 0usize;
+        let mut questions = 0usize;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            pages += 1;
+            let raw = std::fs::read_to_string(&path).expect("read page");
+            let suite = crate::harness::suites::build_typed_decisions(
+                &serde_json::from_str(&raw).expect("parse page"),
+                10_000,
+            );
+            for case in &suite.cases {
+                for (q, g) in case.questions.iter().zip(case.gold.iter()) {
+                    questions += 1;
+                    let width = crate::harness::suites::question_option_count(q).max(1);
+                    assert!(
+                        g.idx < width,
+                        "{} q{} ({}): gold {} outside width {width} — the \
+                         refusal/projection rows would panic in hard_metrics",
+                        case.id,
+                        q.qid,
+                        q.kind.as_str(),
+                        g.idx
+                    );
+                }
+            }
+        }
+        assert!(pages > 0, "typed_decisions dir exists but no pages read");
+        eprintln!("widths pinned over {pages} page(s), {questions} question(s)");
     }
 
     #[test]

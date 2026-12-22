@@ -1,0 +1,14 @@
+harness: datasets .raw/datasets · suites ["when2call"]
+═══ suite when2call ═══
+    when2call (corpus-optional): no train pool — LLM lanes only; the modelless lane and the corpus-consuming probes have no corpus
+    3652 cases / 3652 questions · 4 domains
+    modelless: SKIPPED — corpus-optional (issue 114 T3: no lawful train pool exists for the modelless lane; only the LLM lanes answer)
+    laya[english]: running…
+  [laya english] gpu pre-ramp: 1 unmeasured warmup case (when2call:0)
+    laya[english]: acc 0.2757 · ece(maxp) 0.1281 · p50 28.0 ms · 100 s
+harness: wrote .benchmarks/i138_t7_stack_cells_amo/groupB3/results.json
+harness: wrote .benchmarks/i138_t7_stack_cells_amo/groupB3/TABLES.md
+harness: wrote .benchmarks/i138_t7_stack_cells_amo/groupB3/items/when2call.jsonl (1 lane(s), 3652 item line(s))
+harness: --dump-items total: 3652 item line(s)
+harness: PASSED — 1 suite(s), no absences
+- mid-run load watch (sprint!136): samples=3 unread=0 window=102.2s cadence=30s min=2.99 load_mid_run_max=4.10 mean=3.40 max@92s — window HELD under 6

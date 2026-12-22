@@ -6,37 +6,20 @@ harness: --dump-items total: 0 item line(s)
 harness: 1 absence(s)/error(s):
   - api_bank: api_bank: SKIPPED — corpus-optional LLM-lane only (issue 114 T3): no lawful train pool exists for the modelless lane; compile with --features laya-riir (or clm-lane) to run this suite
 harness: PASSED WITH ABSENCES — 0 suite(s), 1 absence(s) listed above and in TABLES.md
-- mid-run load watch (sprint!136): samples=0 unread=0 window=2.2s cadence=30s min=? load_mid_run_max=? mean=? max@? — window shorter than one cadence; no mid-run sample taken
+- mid-run load watch (sprint!136): samples=0 unread=0 window=2.4s cadence=30s min=? load_mid_run_max=? mean=? max@? — window shorter than one cadence; no mid-run sample taken
 harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["banking77"]
 ═══ suite banking77 ═══
     500 cases / 500 questions · 77 domains
     slice-integrity: test 500 (fnv1a64-cb0b5cbcb0cdfcce) · cal 200 (fnv1a64-8f14f68a2e55799f) · pool 9793 (fnv1a64-14a38d138e218d1b) · OK
     readout-report: best-on-cal dispatch (dispatch 0.3791, max_prob 0.3791, inv_entropy 0.3934 vs dispatch 0.3791; margin 0.005; REPORT-ONLY — the arming lever is demoted, Bench 052)
-    modelless: acc 0.3940 · ece(maxp) 0.3780 · p50 0.499 ms · 1 s
+    modelless: acc 0.3940 · ece(maxp) 0.3780 · p50 0.574 ms · 1.2 s
     clef: running…
+    [clef] service up: clef-2 @ Tue, 22 Dec 2026 21:18:58 GMT via loopback serving 127.0.0.1:8792 -> clef-2 @ Tue, 22 Dec 2026 21:18:58 GMT (the client round-trip includes the loopback hop; operator rig per plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — the envelope's model field carries the serving provenance)
+    [clef-2] census: 522 call(s), mean body 3815 B (est 953 tok/call) -> projected $0.1195 vs $10.00 ceiling
+    clef: acc 0.9560 · ece(maxp) 0.0178 · p50 6272.0 ms · 3319.8 s
 harness: wrote .benchmarks/i138_t7_clef2_items/banking77/results.json
 harness: wrote .benchmarks/i138_t7_clef2_items/banking77/TABLES.md
-harness: wrote .benchmarks/i138_t7_clef2_items/banking77/items/banking77.jsonl (1 lane(s), 500 item line(s))
-harness: --dump-items total: 500 item line(s)
-harness: 1 absence(s)/error(s):
-  - banking77 (clef): clef round trip (clef-probe) -> HTTP 501: <!DOCTYPE HTML>
-<html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <style type="text/css">
-            :root {
-                color-scheme: light dark;
-            }
-        </style>
-        <title>Error response</title>
-    </head>
-    <body>
-        <h1>Error response</h1>
-        <p>Error code: 501</p>
-        <p>Message: Unsupported method ('POST').</p>
-        <p>Error code explanation: 501 - Server does not support this operation.</p>
-    </body>
-</html>
-
-harness: PASSED WITH ABSENCES — 1 suite(s), 1 absence(s) listed above and in TABLES.md
-- mid-run load watch (sprint!136): samples=0 unread=0 window=4.8s cadence=30s min=? load_mid_run_max=? mean=? max@? — window shorter than one cadence; no mid-run sample taken
+harness: wrote .benchmarks/i138_t7_clef2_items/banking77/items/banking77.jsonl (2 lane(s), 1000 item line(s))
+harness: --dump-items total: 1000 item line(s)
+harness: PASSED — 1 suite(s), no absences
+- mid-run load watch (sprint!136): samples=106 unread=0 window=3323.5s cadence=30s min=11.15 load_mid_run_max=60.23 mean=23.06 max@1806s — ⛔ load_mid_run_max=60.23 exceeds 6 — the window did NOT hold; out-of-spec beside the launch gate (sprint!020 round-3 precedent)

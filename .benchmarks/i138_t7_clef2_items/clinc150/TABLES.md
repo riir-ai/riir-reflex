@@ -1,14 +1,14 @@
 # Phase-1 harness tables (CI-regenerated — Plan 603 T1.5)
 
-- run: `5a860fbb` on `m3` (2026-12-22T14:00:55Z) · profile release · laya feature false
-- box state (Issue 021): start power=AC Power mode=high load=13.99 swap=428M ane=ok · end power=AC Power mode=high load=13.75 swap=428M ane=ok — ⛔ latency NOT QUOTABLE — load 13.99 > 6 — a sibling job is on the box; load 13.75 > 6 — a sibling job is on the box
+- run: `1eedc72a` on `m3` (2026-12-22T22:14:35Z) · profile release · laya feature false
+- box state (Issue 021): start power=AC Power mode=high load=22.55 swap=428M ane=ok · end power=AC Power mode=high load=14.63 swap=428M ane=ok — ⛔ latency NOT QUOTABLE — load 22.55 > 6 — a sibling job is on the box; load 14.63 > 6 — a sibling job is on the box
 - laya device posture: n/a (compiled without laya-riir)
 - laya-python lane: off (pass --laya-python to add the reference lane)
 - clm lane: off (pass --clm to add the comparison lane; .issues/027)
 - gliner lane: off (pass --gliner to add the comparison lane; needs the gliner2 venv — .issues/029)
 - bekko lane: off (pass --bekko to add the comparison lane; needs the bekko venv — Bench 103)
 - agentjev lane: off (pass --agentjev to add the comparison lane; needs their jev_service on AGENTJEV_SERVE_URL — .issues/025)
-- clef lane: on — Cloudflare Clef decision models (Cloudflare/clef + clef-flash, Apache-2.0, not affiliated) behind a loopback endpoint, measured over HTTP via http://127.0.0.1:8791 (comparison lane, never a product lane): same cases, the Jev-shaped wire per the vendor (the wire fixture is plan 011 A2.5 — captured before any published cell), gold-label scoring; the loopback hop is INCLUDED in the client round-trip; the SERVING PROVENANCE is the reply envelope's model field (plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — quote the model id + quant in the record); env: CLEF_SERVE_URL, CLEF_ACCOUNT_ID/CLEF_RUN_PATH, CLEF_API_TOKEN, CLEF_MODEL, CLEF_TIMEOUT_MS, spend ceiling CLEF_SMOKE_MAX_CASES (default 50; CLEF_ALLOW_UNCAPPED=1 overrides); plan 011 Phase A
+- clef lane: on — Cloudflare Clef decision models (Cloudflare/clef + clef-flash, Apache-2.0, not affiliated) behind a loopback endpoint, measured over HTTP via http://127.0.0.1:8792 (comparison lane, never a product lane): same cases, the Jev-shaped wire per the vendor (the wire fixture is plan 011 A2.5 — captured before any published cell), gold-label scoring; the loopback hop is INCLUDED in the client round-trip; the SERVING PROVENANCE is the reply envelope's model field (plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — quote the model id + quant in the record); env: CLEF_SERVE_URL, CLEF_ACCOUNT_ID/CLEF_RUN_PATH, CLEF_API_TOKEN, CLEF_MODEL, CLEF_TIMEOUT_MS, spend ceiling CLEF_SMOKE_MAX_CASES (default 50; CLEF_ALLOW_UNCAPPED=1 overrides); plan 011 Phase A
 - drex lane: off (pass --drex to add the comparison lane; needs their service on DREX_SERVE_URL, default http://127.0.0.1:8000 — Issue 073)
 - d1 lane: off (pass --d1 to add the comparison lane; needs the reference server on D1_SERVE_URL, default http://127.0.0.1:8078 — Issue 078)
 - pplx lane: off (pass --pplx to add the comparison lane; serve their autojev server on PPLX_SERVE_URL, default http://127.0.0.1:8793 — Issue 082)
@@ -35,28 +35,6 @@
 - divergence: engine context = state + prompt (wire criteria None) — the modelless serving path
 - divergence: synthetic fixtures (semantic_defects): in-process fixtures with programmatic gold; the six Issue-004 harness families (2026-10-02) and code_fixtures (2026-10-11) were retired — owner calls — so the modelless lane no longer answers any self-authored suite but the one that reads above chance
 
-## Absences / errors (honest — never silently dropped)
-
-- clinc150 (clef): clef round trip (clef-probe) -> HTTP 501: <!DOCTYPE HTML>
-<html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <style type="text/css">
-            :root {
-                color-scheme: light dark;
-            }
-        </style>
-        <title>Error response</title>
-    </head>
-    <body>
-        <h1>Error response</h1>
-        <p>Error code: 501</p>
-        <p>Message: Unsupported method ('POST').</p>
-        <p>Error code explanation: 501 - Server does not support this operation.</p>
-    </body>
-</html>
-
-
 ## clinc150 — 500 cases / 500 questions
 
 **slice-integrity: test 500 (fnv1a64-317d15fe5a26d022) · cal 200 (fnv1a64-7dc66be93f3e9b96) · pool 15050 (fnv1a64-705b33da11fdd028) · OK**
@@ -67,7 +45,8 @@
 
 | lane · model | n | acc | macro F1 | ECE(maxp) | Brier | NLL | AURC | acc@50 | readout-ECE | abst(raw/cal) | sel-acc(cal) | p50 | p99 (support) | det | gate-fit (ρ=.30) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| modelless | 500 | 0.3520 | 0.3303 | 0.3433 | 0.9900 | 4.7841 | 0.4748 | 0.4640 | 0.0660 | 1.00/0.65 | 0.5376 | 0.765 ms | 1.145 ms (6) | ✓ | s 0.2818 / d 0.5666 (n 200) |
+| modelless | 500 | 0.3520 | 0.3303 | 0.3433 | 0.9900 | 4.7841 | 0.4748 | 0.4640 | 0.0660 | 1.00/0.65 | 0.5376 | 0.873 ms | 1.362 ms (6) | ✓ | s 0.2818 / d 0.5666 (n 200) |
+| clef · clef-2 @ Tue, 22 Dec 2026 21:18:59 GMT [response-date first=Tue, 22 Dec 2026 21:18:59 GMT last=Tue, 22 Dec 2026 21:19:05 GMT; measured input_tokens=160 over 1 call(s)] | 500 | 0.9900 | 0.9869 | 0.0102 | 0.0163 | 0.0763 | 0.0018 | 0.9960 | 0.0230 | — / — | — | 6264.0 ms | 7421.0 ms (6) | ✗ | — |
 | laya · (absent) | — the laya lane did not run for this suite (feature off / weights missing) — see absences above |
 
 **G1 (modelless readout ECE):** raw 0.3433 · calibrated 0.0660 · conformal-naive floor 0.1838 → **PASS** (beats both the uncalibrated output AND the floor)

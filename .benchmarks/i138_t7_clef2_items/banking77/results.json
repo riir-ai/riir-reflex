@@ -1,7 +1,7 @@
 {
   "meta": {
-    "date_utc": "2026-12-22T14:00:55Z",
-    "git_sha": "5a860fbb",
+    "date_utc": "2026-12-22T22:14:19Z",
+    "git_sha": "1eedc72a",
     "host": "m3",
     "profile": "release",
     "laya_feature": false,
@@ -21,7 +21,7 @@
     "gliner_lane": "off (pass --gliner to add the comparison lane; needs the gliner2 venv — .issues/029)",
     "bekko_lane": "off (pass --bekko to add the comparison lane; needs the bekko venv — Bench 103)",
     "agentjev_lane": "off (pass --agentjev to add the comparison lane; needs their jev_service on AGENTJEV_SERVE_URL — .issues/025)",
-    "clef_lane": "on — Cloudflare Clef decision models (Cloudflare/clef + clef-flash, Apache-2.0, not affiliated) behind a loopback endpoint, measured over HTTP via http://127.0.0.1:8791 (comparison lane, never a product lane): same cases, the Jev-shaped wire per the vendor (the wire fixture is plan 011 A2.5 — captured before any published cell), gold-label scoring; the loopback hop is INCLUDED in the client round-trip; the SERVING PROVENANCE is the reply envelope's model field (plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — quote the model id + quant in the record); env: CLEF_SERVE_URL, CLEF_ACCOUNT_ID/CLEF_RUN_PATH, CLEF_API_TOKEN, CLEF_MODEL, CLEF_TIMEOUT_MS, spend ceiling CLEF_SMOKE_MAX_CASES (default 50; CLEF_ALLOW_UNCAPPED=1 overrides); plan 011 Phase A",
+    "clef_lane": "on — Cloudflare Clef decision models (Cloudflare/clef + clef-flash, Apache-2.0, not affiliated) behind a loopback endpoint, measured over HTTP via http://127.0.0.1:8792 (comparison lane, never a product lane): same cases, the Jev-shaped wire per the vendor (the wire fixture is plan 011 A2.5 — captured before any published cell), gold-label scoring; the loopback hop is INCLUDED in the client round-trip; the SERVING PROVENANCE is the reply envelope's model field (plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — quote the model id + quant in the record); env: CLEF_SERVE_URL, CLEF_ACCOUNT_ID/CLEF_RUN_PATH, CLEF_API_TOKEN, CLEF_MODEL, CLEF_TIMEOUT_MS, spend ceiling CLEF_SMOKE_MAX_CASES (default 50; CLEF_ALLOW_UNCAPPED=1 overrides); plan 011 Phase A",
     "openthai_lane": "off (pass --openthai to add the comparison lane; needs their openthai service on OPENTHAI_SERVE_URL — plan 003)",
     "drex_lane": "off (pass --drex to add the comparison lane; needs their service on DREX_SERVE_URL, default http://127.0.0.1:8000 — Issue 073)",
     "d1_lane": "off (pass --d1 to add the comparison lane; needs the reference server on D1_SERVE_URL, default http://127.0.0.1:8078 — Issue 078)",
@@ -39,28 +39,28 @@
       "start": {
         "power": "AC Power",
         "power_mode": "high",
-        "load_1m": 13.99,
+        "load_1m": 22.55,
         "swap_used_mb": 428.19,
         "load_source": "loadavg1m",
         "gpu_util_pct": null,
         "gpu_mem_mib": null,
         "latency_quotable": false,
         "refusals": [
-          "load 13.99 > 6 — a sibling job is on the box"
+          "load 22.55 > 6 — a sibling job is on the box"
         ],
         "ane_state": "ok"
       },
       "end": {
         "power": "AC Power",
         "power_mode": "high",
-        "load_1m": 13.99,
+        "load_1m": 14.14,
         "swap_used_mb": 428.19,
         "load_source": "loadavg1m",
         "gpu_util_pct": null,
         "gpu_mem_mib": null,
         "latency_quotable": false,
         "refusals": [
-          "load 13.99 > 6 — a sibling job is on the box"
+          "load 14.14 > 6 — a sibling job is on the box"
         ],
         "ane_state": "ok"
       }
@@ -123,17 +123,17 @@
         "brier_soft": null,
         "score_mae": null,
         "within_1": null,
-        "latency_p50_ms": 0.499,
-        "latency_p99_ms": 0.937,
+        "latency_p50_ms": 0.574,
+        "latency_p99_ms": 1.043,
         "latency_tail_support": 6,
         "latency_extremes": {
-          "first_ms": 0.418,
-          "max_ms": 0.987,
+          "first_ms": 0.458,
+          "max_ms": 1.143,
           "argmax_case": 16
         },
         "determinism_ok": true,
         "determinism_n": 10,
-        "seconds": 1.02219675,
+        "seconds": 1.2152775,
         "n_cases": 500,
         "n_questions": 500,
         "score_threshold": 0.317653,
@@ -273,6 +273,66 @@
         "corpus_digest": "fnv1a64-a8ba728d1bb79dd2"
       },
       "laya": {},
+      "clef": {
+        "lane": "clef",
+        "model": "clef-2 @ Tue, 22 Dec 2026 21:18:58 GMT [response-date first=Tue, 22 Dec 2026 21:18:58 GMT last=Tue, 22 Dec 2026 21:19:05 GMT; measured input_tokens=160 over 1 call(s)]",
+        "hard": {
+          "n": 500,
+          "accuracy": 0.956,
+          "macro_f1": 0.9552362140024473,
+          "positive_f1": 0.0,
+          "ece": 0.017846200000000388,
+          "brier": 0.06807900608002787,
+          "nll": 0.17979752409007252,
+          "aurc": 0.008242534187123476,
+          "mean_confidence": 0.9674622,
+          "acc_at_50_coverage": 0.996,
+          "acc_at_80_coverage": 0.9925
+        },
+        "readout_ece": 0.02179239999999976,
+        "readout_brier": 0.029019295799999983,
+        "raw_abstain": null,
+        "calibrated_abstain": null,
+        "abstain_causes": null,
+        "readout_ece_raw": null,
+        "readout_ece_calibrated": null,
+        "floor_ece": null,
+        "g1_pass": null,
+        "g1_verdict": null,
+        "by_question_type": null,
+        "soft_acc": null,
+        "brier_soft": null,
+        "score_mae": null,
+        "within_1": null,
+        "latency_p50_ms": 6272.0,
+        "latency_p99_ms": 7264.0,
+        "latency_tail_support": 6,
+        "latency_extremes": {
+          "first_ms": 6377.0,
+          "max_ms": 9501.0,
+          "argmax_case": 180
+        },
+        "determinism_ok": true,
+        "determinism_n": 10,
+        "seconds": 3319.849613708,
+        "n_cases": 500,
+        "n_questions": 500,
+        "score_threshold": null,
+        "distance_threshold": null,
+        "threshold_recommendation": null,
+        "corpus_cap": null,
+        "head_selection": null,
+        "nb_selection": null,
+        "oc_selection": null,
+        "ridge_selection": null,
+        "genome_selection": null,
+        "transductive": null,
+        "bm25_floor": null,
+        "confusion": null,
+        "pair_head_ab": null,
+        "jdi_chance": 0.014,
+        "jdi_skill": 0.9553752535496957
+      },
       "slices": {
         "n_test": 500,
         "n_cal": 200,

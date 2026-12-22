@@ -1,14 +1,14 @@
 # Phase-1 harness tables (CI-regenerated — Plan 603 T1.5)
 
-- run: `5a860fbb` on `m3` (2026-12-22T14:00:50Z) · profile release · laya feature false
-- box state (Issue 021): start power=AC Power mode=high load=14.51 swap=428M ane=ok · end power=AC Power mode=high load=14.51 swap=428M ane=ok — ⛔ latency NOT QUOTABLE — load 14.51 > 6 — a sibling job is on the box
+- run: `18a86c27` on `m3` (2026-12-22T21:18:56Z) · profile release · laya feature false
+- box state (Issue 021): start power=AC Power mode=high load=23.30 swap=428M ane=ok · end power=AC Power mode=high load=22.55 swap=428M ane=ok — ⛔ latency NOT QUOTABLE — load 23.30 > 6 — a sibling job is on the box; load 22.55 > 6 — a sibling job is on the box
 - laya device posture: n/a (compiled without laya-riir)
 - laya-python lane: off (pass --laya-python to add the reference lane)
 - clm lane: off (pass --clm to add the comparison lane; .issues/027)
 - gliner lane: off (pass --gliner to add the comparison lane; needs the gliner2 venv — .issues/029)
 - bekko lane: off (pass --bekko to add the comparison lane; needs the bekko venv — Bench 103)
 - agentjev lane: off (pass --agentjev to add the comparison lane; needs their jev_service on AGENTJEV_SERVE_URL — .issues/025)
-- clef lane: on — Cloudflare Clef decision models (Cloudflare/clef + clef-flash, Apache-2.0, not affiliated) behind a loopback endpoint, measured over HTTP via http://127.0.0.1:8791 (comparison lane, never a product lane): same cases, the Jev-shaped wire per the vendor (the wire fixture is plan 011 A2.5 — captured before any published cell), gold-label scoring; the loopback hop is INCLUDED in the client round-trip; the SERVING PROVENANCE is the reply envelope's model field (plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — quote the model id + quant in the record); env: CLEF_SERVE_URL, CLEF_ACCOUNT_ID/CLEF_RUN_PATH, CLEF_API_TOKEN, CLEF_MODEL, CLEF_TIMEOUT_MS, spend ceiling CLEF_SMOKE_MAX_CASES (default 50; CLEF_ALLOW_UNCAPPED=1 overrides); plan 011 Phase A
+- clef lane: on — Cloudflare Clef decision models (Cloudflare/clef + clef-flash, Apache-2.0, not affiliated) behind a loopback endpoint, measured over HTTP via http://127.0.0.1:8792 (comparison lane, never a product lane): same cases, the Jev-shaped wire per the vendor (the wire fixture is plan 011 A2.5 — captured before any published cell), gold-label scoring; the loopback hop is INCLUDED in the client round-trip; the SERVING PROVENANCE is the reply envelope's model field (plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — quote the model id + quant in the record); env: CLEF_SERVE_URL, CLEF_ACCOUNT_ID/CLEF_RUN_PATH, CLEF_API_TOKEN, CLEF_MODEL, CLEF_TIMEOUT_MS, spend ceiling CLEF_SMOKE_MAX_CASES (default 50; CLEF_ALLOW_UNCAPPED=1 overrides); plan 011 Phase A
 - drex lane: off (pass --drex to add the comparison lane; needs their service on DREX_SERVE_URL, default http://127.0.0.1:8000 — Issue 073)
 - d1 lane: off (pass --d1 to add the comparison lane; needs the reference server on D1_SERVE_URL, default http://127.0.0.1:8078 — Issue 078)
 - pplx lane: off (pass --pplx to add the comparison lane; serve their autojev server on PPLX_SERVE_URL, default http://127.0.0.1:8793 — Issue 082)

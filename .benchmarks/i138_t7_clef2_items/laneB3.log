@@ -1,0 +1,8 @@
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["when2call"]
+═══ suite when2call ═══
+    when2call (corpus-optional): no train pool — LLM lanes only; the modelless lane and the corpus-consuming probes have no corpus
+    3652 cases / 3652 questions · 4 domains
+    modelless: SKIPPED — corpus-optional (issue 114 T3: no lawful train pool exists for the modelless lane; only the LLM lanes answer)
+    clef: running…
+    [clef] service up: clef-2 @ Wed, 23 Dec 2026 07:16:38 GMT via loopback serving 127.0.0.1:8792 -> clef-2 @ Wed, 23 Dec 2026 07:16:38 GMT (the client round-trip includes the loopback hop; operator rig per plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — the envelope's model field carries the serving provenance)
+    [clef-2] census: 3674 call(s), mean body 3784 B (est 946 tok/call) -> projected $0.8342 vs $10.00 ceiling

@@ -1,0 +1,17 @@
+harness: datasets /Users/kat/git/riir-reflex/.raw/datasets · suites ["bfcl"]
+═══ suite bfcl ═══
+    bfcl (corpus-optional): no train pool — LLM lanes only; the modelless lane and the corpus-consuming probes have no corpus
+    3029 cases / 3029 questions · 1522 domains
+    modelless: SKIPPED — corpus-optional (issue 114 T3: no lawful train pool exists for the modelless lane; only the LLM lanes answer)
+    clef: running…
+    [clef] service up: clef-2 @ Tue, 22 Dec 2026 23:46:33 GMT via loopback serving 127.0.0.1:8792 -> clef-2 @ Tue, 22 Dec 2026 23:46:33 GMT (the client round-trip includes the loopback hop; operator rig per plan 011 A0: the TLS-terminating forwarder in front of Workers AI, or a local serve — the envelope's model field carries the serving provenance)
+    [clef-2] pre-screen: 658/3029 case(s) carry a sub-2-option choice question — the hosted validator refuses them (422 code 3030); running the answerable subset, skip disclosed in the record
+    [clef-2] census: 2393 call(s), mean body 3221 B (est 805 tok/call) -> projected $0.4625 vs $10.00 ceiling
+    clef: acc 0.7499 · ece(maxp) 0.2019 · p50 6238.0 ms · 15115.3 s
+harness: wrote .benchmarks/i138_t7_clef2_items/bfcl/results.json
+harness: wrote .benchmarks/i138_t7_clef2_items/bfcl/TABLES.md
+harness: wrote .benchmarks/i138_t7_clef2_items/bfcl/items/bfcl.jsonl (1 lane(s), 2371 item line(s))
+harness: --dump-items total: 2371 item line(s)
+harness: PASSED — 1 suite(s), no absences
+- mid-run load watch (sprint!136): samples=483 unread=0 window=15118.1s cadence=30s min=10.23 load_mid_run_max=90.37 mean=28.87 max@13238s — ⛔ load_mid_run_max=90.37 exceeds 6 — the window did NOT hold; out-of-spec beside the launch gate (sprint!020 round-3 precedent)
+laneC2_DONE

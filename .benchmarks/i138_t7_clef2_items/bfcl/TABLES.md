@@ -1,8 +1,8 @@
 # Phase-1 harness tables (CI-regenerated — Plan 603 T1.5)
 
-- run: `18a86c27` on `m3` (2026-12-22T21:18:56Z) · profile release · laya feature false
-- box state (Issue 021): start power=AC Power mode=high load=23.30 swap=428M ane=ok · end power=AC Power mode=high load=22.55 swap=428M ane=ok — ⛔ latency NOT QUOTABLE — load 23.30 > 6 — a sibling job is on the box; load 22.55 > 6 — a sibling job is on the box
-- laya device posture: n/a (compiled without laya-riir)
+- run: `dd5e8226` on `m3` (2026-12-23T03:58:29Z) · profile release · laya feature true
+- box state (Issue 021): start power=AC Power mode=high load=15.17 swap=428M ane=ok · end power=AC Power mode=high load=35.12 swap=420M ane=ok — ⛔ latency NOT QUOTABLE — load 15.17 > 6 — a sibling job is on the box; load 35.12 > 6 — a sibling job is on the box
+- laya device posture: cpu (LAYA_DEVICE or the no-backend default)
 - laya-python lane: off (pass --laya-python to add the reference lane)
 - clm lane: off (pass --clm to add the comparison lane; .issues/027)
 - gliner lane: off (pass --gliner to add the comparison lane; needs the gliner2 venv — .issues/029)
@@ -35,9 +35,13 @@
 - divergence: engine context = state + prompt (wire criteria None) — the modelless serving path
 - divergence: synthetic fixtures (semantic_defects): in-process fixtures with programmatic gold; the six Issue-004 harness families (2026-10-02) and code_fixtures (2026-10-11) were retired — owner calls — so the modelless lane no longer answers any self-authored suite but the one that reads above chance
 
-## Absences / errors (honest — never silently dropped)
+## bfcl — 3029 cases / 3029 questions
 
-- bfcl: bfcl: SKIPPED — corpus-optional LLM-lane only (issue 114 T3): no lawful train pool exists for the modelless lane; compile with --features laya-riir (or clm-lane) to run this suite
+**modal floor (issue 094):** acc `0.8419` over 3029 questions — modal census pooled by option identity; key = first-4 normalized input tokens × qid × option-count; ties → global prior → the case's own option order (42 keys, 644 fallbacks, reference-modal share `0.3691`)
+
+> modelless lane: SKIPPED — LLM-lane only (Issue 004 T3: the modelless lane has no KV cache; compile with `--features laya-riir`).
+
+(no lane produced a result — see the absences section)
 
 ## Landscape — published specialist rows (NOT measured by this harness)
 

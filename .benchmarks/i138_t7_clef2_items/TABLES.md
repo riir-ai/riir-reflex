@@ -1,8 +1,8 @@
 # Phase-1 harness tables (CI-regenerated — Plan 603 T1.5)
 
-- run: `18a86c27` on `m3` (2026-12-22T21:18:56Z) · profile release · laya feature false
-- box state (Issue 021): start power=AC Power mode=high load=23.30 swap=428M ane=ok · end power=AC Power mode=high load=22.55 swap=428M ane=ok — ⛔ latency NOT QUOTABLE — load 23.30 > 6 — a sibling job is on the box; load 22.55 > 6 — a sibling job is on the box
-- laya device posture: n/a (compiled without laya-riir)
+- run: `dd5e8226` on `m3` (2026-12-23T05:13:01Z) · profile release · laya feature true
+- box state (Issue 021): start power=AC Power mode=high load=15.17 swap=428M ane=ok · end power=Battery Power mode=auto load=50.67 swap=420M ane=ok — ⛔ latency NOT QUOTABLE — load 15.17 > 6 — a sibling job is on the box; on Battery Power — Apple Silicon sheds sustained GPU clock off AC; load 50.67 > 6 — a sibling job is on the box
+- laya device posture: cpu (LAYA_DEVICE or the no-backend default)
 - laya-python lane: off (pass --laya-python to add the reference lane)
 - clm lane: off (pass --clm to add the comparison lane; .issues/027)
 - gliner lane: off (pass --gliner to add the comparison lane; needs the gliner2 venv — .issues/029)
@@ -37,7 +37,24 @@
 
 ## Absences / errors (honest — never silently dropped)
 
-- when2call: when2call: SKIPPED — corpus-optional LLM-lane only (issue 114 T3): no lawful train pool exists for the modelless lane; compile with --features laya-riir (or clm-lane) to run this suite
+- when2call (clef): clef lane (case 3077): clef round trip (when2call:3077) -> HTTP 502: {"success":false,"errors":[{"code":502,"message":"AggregateError"}]}
+- api_bank (clef): clef round trip (clef-probe) -> HTTP 502: {"success":false,"errors":[{"code":502,"message":"AggregateError"}]}
+
+## when2call — 3652 cases / 3652 questions
+
+**modal floor (issue 094):** acc `0.0235` over 3652 questions — modal census pooled by option identity; key = first-4 normalized input tokens × qid × option-count; ties → global prior → the case's own option order (651 keys, 115 fallbacks, reference-modal share `0.3546`)
+
+> modelless lane: SKIPPED — LLM-lane only (Issue 004 T3: the modelless lane has no KV cache; compile with `--features laya-riir`).
+
+(no lane produced a result — see the absences section)
+
+## api_bank — 444 cases / 444 questions
+
+**modal floor (issue 094):** acc `0.5766` over 444 questions — modal census pooled by option identity; key = first-4 normalized input tokens × qid × option-count; ties → global prior → the case's own option order (4 keys, 5 fallbacks, reference-modal share `0.1847`)
+
+> modelless lane: SKIPPED — LLM-lane only (Issue 004 T3: the modelless lane has no KV cache; compile with `--features laya-riir`).
+
+(no lane produced a result — see the absences section)
 
 ## Landscape — published specialist rows (NOT measured by this harness)
 

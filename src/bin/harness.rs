@@ -481,6 +481,9 @@ fn harness_main() {
     let mut ensemble_out = std::path::PathBuf::from(".raw/ensemble_gate");
     let mut distill_out = std::path::PathBuf::from(".raw/distill_teacher");
     let mut distill_limit = 0usize;
+    // riir-train Issue 782 T2.1 / Plan 771 — the encoder-input export
+    // (exclusive early-exit; offline — no encoder, no GPU, no test row).
+    let mut export_encoder_inputs: Option<std::path::PathBuf> = None;
     // riir-train Issue 629 T2.5 — the modelless teacher router over captured
     // RIDT columns (exclusive early-exit like --distill; offline — no GPU,
     // no test row).
@@ -1090,6 +1093,13 @@ fn harness_main() {
             // silent skip.
             "--basis-split" => basis_split = true,
             "--distill" => distill = true,
+            "--export-encoder-inputs" => {
+                i += 1;
+                let p = args.get(i).unwrap_or_else(|| {
+                    die("--export-encoder-inputs needs a path")
+                });
+                export_encoder_inputs = Some(std::path::PathBuf::from(p));
+            }
             "--ensemble-gate" => ensemble_gate = true,
             "--ensemble-out" => {
                 i += 1;
@@ -2380,7 +2390,7 @@ fn harness_main() {
     {
         // The exclusive early-exit modes (one per run — the e0/distill law
         // generalized as the family grew).
-        let modes: [(&str, bool); 19] = [
+        let modes: [(&str, bool); 20] = [
             ("--e0", e0),
             ("--perm-probe", perm_probe),
             ("--label-perm", label_perm),
@@ -2393,6 +2403,7 @@ fn harness_main() {
             ("--gate-stability", gate_stability_probe),
             ("--ceiling-probe", ceiling_probe),
             ("--distill", distill),
+            ("--export-encoder-inputs", export_encoder_inputs.is_some()),
             ("--ensemble-gate", ensemble_gate),
             ("--synth-corpus", synth_corpus),
             ("--synth-plan", synth_plan),
@@ -2425,6 +2436,39 @@ fn harness_main() {
     // Issue 129: --corpus-ab-mix is likewise a MODIFIER on --corpus-ab.
     if corpus_ab_mix && corpus_ab.is_none() {
         die("--corpus-ab-mix arms the --corpus-ab mix mode; pass --corpus-ab <artifact>");
+    }
+
+    // riir-train Issue 782 T2.1 / Plan 771: the encoder-input export — the
+    // seated suites' CAL slices rendered byte-consistently with the arena's
+    // own laya lane (the same builder law --distill states), one JSONL line
+    // per (case, question) in the exact shape the capture bin's
+    // `encoder_forward_capture` consumes. Early-exit like --e0: no eval
+    // lane, no encoder, no test row — works at EVERY feature posture.
+    if let Some(out_path) = export_encoder_inputs.clone() {
+        let run = runner::run_export_encoder_inputs(&opts, &out_path);
+        println!(
+            "harness --export-encoder-inputs: datasets {} · suites {:?} · out {}",
+            opts.datasets_dir.display(),
+            opts.suites,
+            out_path.display()
+        );
+        let out = match run {
+            Ok(r) => r,
+            Err(e) => die(&e),
+        };
+        println!(
+            "  exported {} row(s) across {} suite(s) → {}",
+            out.total_rows,
+            out.suites.iter().filter(|s| s.skipped_reason.is_none()).count(),
+            out.out_file
+        );
+        for s in &out.suites {
+            match &s.skipped_reason {
+                Some(r) => println!("  [skip {}] {r}", s.suite),
+                None => println!("  [{}] {} row(s)", s.suite, s.rows),
+            }
+        }
+        return;
     }
 
     // riir-train Issue 576 T3: the Arm-B TEACHER pass — laya probabilities

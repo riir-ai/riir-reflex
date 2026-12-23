@@ -115,6 +115,9 @@ pub use e0::{E0Meta, E0Output, E0Suite, E0ViewStats, render_e0_markdown, run_e0}
 mod distill;
 pub use distill::{DistillMeta, DistillOutput, DistillSuite, render_distill_markdown, run_distill};
 
+mod export_encoder_inputs;
+pub use export_encoder_inputs::{ExportOutput, ExportSuiteRow, run_export_encoder_inputs};
+
 mod router;
 pub use router::{RouterReport, RouterSuite, render_router_markdown, run_teacher_router};
 

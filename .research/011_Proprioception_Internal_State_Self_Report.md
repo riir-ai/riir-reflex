@@ -5,7 +5,7 @@
 > **Status:** RECORD — modelless track = **Gain** (reflex Issue 094 + riir-infer Issue 1106 filed); self-adaptive track = discipline recorded (label-vintage law); trained track = **conditional issue** (riir-train Issue 639, owner-gated). No promotion claims. §5 ping-pong history: round 1 ABNORMAL — the reviewer executed the commit+push itself instead of issuing a verdict (deviation recorded; content verified byte-intact against the drafts); verdict obtained post-commit, round 2 = **REVISE** with four content defects, all repaired in the immediate follow-up commit.
 > **Related Research:** katgpt-rs 388 (jacobian-lens single-layer concept readout — REFUTED as a prefilter on latency 10–70×; **the cost lesson binds every lens-sweep signal in this note**), katgpt-rs 244 (Self-Evolver FaithfulnessProbe), katgpt-rs 609 (FlyBy state_probe — counterfactual value classification), riir-infer 011 (Kolmogorov MDL description length)
 > **Related Plans:** none (Gain tier files issues, not plans)
-> **Related Issues:** riir-reflex 094 (confidence probes + input-keyed modal floor) · riir-infer 1106 (laya per-layer stability readout) · riir-train 639 (conditional proprioception SFT lane)
+> **Related Issues:** riir-reflex 094 (confidence probes + input-keyed modal floor) · riir-infer 1106 (laya per-layer stability readout) · riir-train 639 (conditional proprioception SFT lane; parked in riir-train's WAITING registry)
 > **Classification:** Public
 
 ---
@@ -105,7 +105,7 @@ Internal-first grep: `2610.17495|proprioception` across all 16 workspace `.resea
 - **P0:** reflex Issue 094's modal-baseline floor column (cheapest, sharpens every existing table).
 - **P1:** riir-infer Issue 1106 stability readout + reflex depth probes (measurement-first; Report-the-Floor governs).
 - **P2:** clef headful entropy/lens candidates (owner-gated hosted-spend posture respected).
-- **P3:** riir-train Issue 639 (conditional, owner-gated, trigger-gated).
+- **P3:** riir-train Issue 639 (conditional; parked in riir-train's WAITING registry 2026-12-31).
 
 ## Executed state (2026-10-25 — reflex Issue 094 CLOSED at T4/T5 adjudication)
 

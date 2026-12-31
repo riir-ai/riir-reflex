@@ -94,7 +94,7 @@
 //! extraction grammar aborts suites under the harness's refuses-loud law
 //! (banking77 died at case 3, massive at 187 — the reasoning phase was
 //! organizing the answers; strip it and the prose goes sloppy). Full
-//! full record: rethink Issue 068 (parked, UNDECIDABLE-by-absence).
+//! full record: rethink's WAITING registry (was Issue 068; parked, UNDECIDABLE-by-absence).
 //!
 use std::time::{Duration, Instant};
 

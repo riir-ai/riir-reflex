@@ -270,3 +270,12 @@ caught only by re-rendering.
   prior art this lane fuses
 - Pattern sibling: `../03_decision_flow/decision_flow.md` (the
   doc-first → SVG pattern this file follows)
+
+### Experimental paired capture
+
+The opt-in `runner::composite::capture` API (riir-train plan 501 T2A.1,
+`d0bb458`) keeps `massive.composite.raw.v1` separate from N3. Supply a named
+teacher and a callback returning one raw label per prompt. Each accepted
+pair records both training IDs and the first gold label for the matched
+control. The filtered clean pool sets the limit of three pairs per seven
+clean rows. Synthetic checks do not authorize a live capture or training.

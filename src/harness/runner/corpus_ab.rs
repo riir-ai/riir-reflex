@@ -25,6 +25,8 @@
 //!
 //! G-ISO: harness-only; the serve path is untouched.
 
+pub mod composite;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 

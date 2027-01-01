@@ -352,7 +352,7 @@ impl VetoShape {
 
 /// The state object's single string field name — `None` unless the state
 /// is an object with EXACTLY one field and that field is a string.
-fn single_text_field(state: &serde_json::Value) -> Option<String> {
+pub(super) fn single_text_field(state: &serde_json::Value) -> Option<String> {
     let m = state.as_object()?;
     if m.len() != 1 {
         return None;
@@ -581,7 +581,7 @@ fn build_b0_judge(suite: &str, corpus_cap: usize, prepared: &Prepared) -> Result
 // ── mining + generation ─────────────────────────────────────────────────
 
 /// Lowercase whitespace-normalized key (the dedup identity for texts).
-fn norm_key(text: &str) -> String {
+pub(super) fn norm_key(text: &str) -> String {
     text.split_whitespace()
         .map(str::to_lowercase)
         .collect::<Vec<_>>()

@@ -140,8 +140,8 @@ cargo run --release --bin harness -- --ceiling-probe --suite sst5 --out .benchma
 # re-open = a different key family, never a γ/τ retune):
 cargo run --release --features set_refine --bin harness -- --set-refine-ab --out .benchmarks/150_set_refine_ab_goat
 # The derived lane (plan 015 COMPLETE 2026-12-11 — the third lane class, recipes as DATA over the bounded interpreter;
-# bench 209 banking77 PASS +9.00 pp / sst5 PASS-marginal, T4b echo arm retained ≫ bar ×4 — the DEV-posture derived arm
-# FULL, never a serve claim; record .benchmarks/209_derived_pilot/RESULTS.md + t4b_echo_probe/). ONE frozen test read per (suite, split), ledger-refused on repeat (--derived-new-holdout
+# the DEV-posture derived arm FULL, never a serve claim — the bench-209 frozen reads + the T4b echo evidence: record
+# .benchmarks/209_derived_pilot/RESULTS.md + t4b_echo_probe/). ONE frozen test read per (suite, split), ledger-refused on repeat (--derived-new-holdout
 # supersedes with disclosure, default ledger .benchmarks/derived_read_ledger.json); the relabel echo gate runs cal-side
 # BEFORE the test read (no drop = ECHO refusal — the features read structure, not label content). Ungated in the harness
 # bin; pmi-svd recipes additionally need --features derived_pmi_svd:
@@ -157,10 +157,9 @@ cargo run --release --bin harness -- --label-perm --suites banking77,ag_news,xnl
 cargo run --release --bin harness -- --routing-state-probe --out .benchmarks/<N>_routing_state_probe
 # Route-seat flip census (Issue 116, instrument landed `3254602` — report-only: bare/armed changes + disagreements
 # per suite, needs --features pick_latch) and the pick-latch A/B (consumer half of katgpt-rs Issue 987's
-# selection-hysteresis lead — G3 MEASURED NEGATIVE, Bench 176: the hold costs accuracy (banking77 −8.0pp at the
-# producer defaults; the ln(3) margin exceeds the seat's cosine range) and the stream's churn is SIGNAL, not noise.
-# Stays opt-in forever (the gw_corpus posture); re-open = a NEW stream shape (adjacency-correlated serving
-# traffic), never a re-tune):
+# selection-hysteresis lead — G3 MEASURED NEGATIVE, Bench 176: the hold costs accuracy and the stream's churn is
+# SIGNAL, not noise. Stays opt-in forever (the gw_corpus posture); re-open = a NEW stream shape (adjacency-correlated
+# serving traffic), never a re-tune):
 cargo run --release --features pick_latch --bin harness -- --route-census --out .benchmarks/<N>_route_census
 cargo run --release --features pick_latch --bin harness -- --pick-latch [--pick-latch-temp T] --out .benchmarks/<N>_pick_latch_ab
 # ESC-disagreement capture (Issue 117 T1, Bench 195 — the cal-side (cheap, think, gold) join under the ESC-armed
@@ -237,18 +236,11 @@ OPENTHAI_PYTHON=.raw/openthai-env/bin/python \
   cargo run --release --bin harness -- --openthai --skip-laya
 # Drex DLM lane (Issue 073; CC BY-NC = measurement only; their serve.py on DREX_SERVE_URL). ⛔ FAMILY DEFERRED
 # (rethink decision-index-beat law 9): re-runs of owned cells only — no new Drex lanes/captures (Issue 085 license
-# gate + not GOAT on the board). Re-read the live board before revisiting.
-# 2026-11-06 re-read (arXiv:2611.07854 tech report + repo @ d2fd26cd): license UNCHANGED — all three RAIL-M files
-# byte-identical, §2(c) competitor clause live; board 2026-11-06: Max #28/274 (67.52), 27 open above, mammoth-1
-# 75.34 MIT still GOAT+teacher — defers stands. Max weights ARE on HF since 10-14 (the old "closed weights" note
-# was a board-lag misread). Training-recipe distill filed: riir-train issue 676 (recipe-from-paper only).
-# (→ 2026-11-13 UPDATE: the "UNSETTLED" note below is SUPERSEDED — Research 019 finding 1 RESOLVED the
-# licence as MIT the same day it was flagged (2026-11-07; owner ruling "it's MIT" + Baseten's own model page),
-# the block LIFTED, and the hosted mammoth-1 ESC remote think leg has SERVED since the 2026-11-07 arming
-# (Bench 087/088/089). Serving + distill both live. Kept for lineage.)
-# (→ 2026-11-07: the "MIT" read above is SUPERSEDED — mammoth-1 licence UNSETTLED (board note: proprietary;
-# HF tag: license:mit; NO LICENSE file in tree) — eval proceeds, serving/distill blocked pending settlement;
-# see riir-rethink Research 019 finding 1.)
+# gate + not GOAT on the board). Re-read the live board before revisiting. Last full re-read 2026-11-06
+# (arXiv:2611.07854 tech report + repo @ d2fd26cd): license UNCHANGED, §2(c) competitor clause live; Max weights
+# ARE on HF (the old "closed weights" note was a board-lag misread); training-recipe distill filed: riir-train
+# issue 676. The superseded mammoth-1 licence saga (the 11-07 UNSETTLED note → resolved MIT, rethink Research 019
+# finding 1; the hosted ESC remote think leg has served since 2026-11-07, Benches 087/088/089): HISTORY.md.
 DREX_SERVE_URL=http://127.0.0.1:8000 \
   cargo run --release --bin harness -- --drex --suites typed_decisions --skip-laya
 # LiquidAI d1 lane (Issue 078; measurement only; .raw/d1_server.py on :8078, WINDOWS-SPLIT posture):
@@ -269,10 +261,9 @@ cargo run --release --bin harness -- --corpus-ab --help
 # Lepski cascade adaptive-depth lane (issue 130, `lepski_depth` feature; exclusive early-exit): the i130
 # frozen read — cal premise gates (P1 in-domain grid formability census + P-A depth headroom over the
 # routed-whole reference + P-B selector sanity) decide whether the pre-registered test read happens at all.
-# VERDICT LANDED NEGATIVE (bench 203): premise refuted on every suite — no depth headroom (P-A 8/8 FAIL,
-# flat-to-worse curves), σ̂ = 0 on 75–100% of questions (the per-doc response windows are step functions,
-# not noisy measurements), in-domain grids structurally inert at the ≤64-doc served corpora (160/160
-# domains). The consumer stays at attention/belief surfaces (Research 681 §2.3's fallback); no promotion.
+# VERDICT LANDED NEGATIVE (bench 203): the premise refuted on every suite (no depth headroom; σ̂ = 0 — the per-doc
+# response windows are step functions; in-domain grids structurally inert at the ≤64-doc served corpora).
+# The consumer stays at attention/belief surfaces (Research 681 §2.3's fallback); no promotion.
 cargo run --release --features lepski_depth --bin harness -- --lepski-depth --out .benchmarks/203_lepski_depth_g3
 ```
 
@@ -281,8 +272,8 @@ cargo run --release --features lepski_depth --bin harness -- --lepski-depth --ou
 ### The parallel guard driver — full-gate verdicts (issue 137, the plan-663 fleet port)
 
 `scripts/guard_parallel.sh` drives the guard in 5 lanes: concurrent
-`CARGO_TARGET_DIR=<own dir> ci_feature_guard.sh --layers <group>` runs (the
-downstream game twin measured 3429 s parallel vs ~3 h serial on this shape).
+`CARGO_TARGET_DIR=<own dir> ci_feature_guard.sh --layers <group>` runs
+(the plan-663 fleet port — port record: HISTORY.md).
 The guard grew `--layers <ids>` for this; a narrowed run ends with
 `SELECTED PASS COMPLETE` — never a whole-gate verdict. Routing (the one
 rule agents read before picking a driver):
